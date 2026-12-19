@@ -5,10 +5,10 @@
 | 插件 ID | 显示名 | 当前版本 | 最低 Obsidian 版本 | 定位 | 发布策略 | 额外运行时资源 |
 | --- | --- | --- | --- | --- | --- | --- |
 | `assets-switcher-filter` | 快速切换隐藏 assets | `1.0.0` | `1.15.1` | 桌面端，仅过滤根目录 assets 下的快速切换候选 | 仅本地部署 | 无 |
-| `block-to-base` | Block to Base · 块添加到数据库 | `1.1.1` | `1.9.0` | 通用型 | Monorepo 独立 Release（可按需外发） | `styles.css` |
+| `block-to-base` | Block to Base（块添加到数据库） | `1.1.1` | `1.9.0` | 通用型，Bases 数据库块管理 | 社区市场（镜像仓库 `HibernalGlow/obsidian-block-to-base`，主仓单向同步） | `styles.css`, `README.md`, `LICENSE`, `market.json` |
 | `miro-canvas-performance` | Miro Canvas · 性能优化 | `1.0.0` | `1.15.0` | Miro Canvas 0.3.5 配套插件 | Monorepo 独立 Release | 无 |
-| `neo-fusion` | Neo Fusion | `1.3.1` | `1.14.0` | 通用型 | Monorepo 独立 Release（可按需外发） | `styles.css` |
-| `pretty-bases-groups` | Pretty Properties · 分组标签 | `1.0.0` | `1.15.0` | 通用型 | Monorepo 独立 Release（可按需外发） | `styles.css` |
+| `neo-fusion` | Neo Fusion | `1.3.1` | `1.14.0` | 通用型，属性摘要/斜杠菜单/左侧工具栏 | 社区市场（镜像仓库 `HibernalGlow/obsidian-neo-fusion`，主仓单向同步） | `styles.css`, `README.md`, `LICENSE`, `market.json` |
+| `pretty-bases-groups` | Pretty Bases Groups（Pretty Properties 分组标签） | `1.0.0` | `1.15.0` | 通用型，配合 Pretty Properties | 社区市场（镜像仓库 `HibernalGlow/obsidian-pretty-bases-groups`，主仓单向同步） | `styles.css`, `README.md`, `LICENSE`, `market.json` |
 | `quick-peek-pin` | Quick Peek · 侧栏固定按钮 | `1.1.0` | `1.15.1` | 桌面端，配合 Quick Peek Sidebar 1.0.5 | 仅本地部署 | `styles.css` |
 | `sidebar-name-peek` | Sidebar Name Peek（侧栏长名称浮出） | `1.0.1` | `1.15.1` | 桌面端，文件列表原位展开名称和扩展名标签，独立适配 Folder Git | 社区市场（镜像仓库 `HibernalGlow/obsidian-sidebar-name-peek`，主仓单向同步） | `styles.css`, `README.md`, `LICENSE`, `market.json` |
 | `siyuan-embeds` | 思源动态嵌入 | `1.0.0` | `1.12.0` | Vault 专属，接入 Block Link Plus | 仅本地部署 | `styles.css` |
