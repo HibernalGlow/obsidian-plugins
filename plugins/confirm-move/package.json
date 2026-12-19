@@ -1,0 +1,9 @@
+{
+  "name": "@obsidian-plugins/confirm-move",
+  "version": "1.0.0",
+  "private": true,
+  "obsidianPlugin": {
+    "id": "confirm-move",
+    "assets": ["manifest.json", "main.js", "styles.css"]
+  }
+}

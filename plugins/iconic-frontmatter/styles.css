@@ -1,0 +1,50 @@
+.iconic-icon-picker .ifm-matches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(2.15rem, 1fr));
+  gap: var(--size-2-2);
+  padding-block: var(--size-4-2);
+  max-height: 10rem;
+  overflow-y: auto;
+}
+.iconic-icon-picker .ifm-matches + .iconic-search-results:has(.iconic-invisible:only-child) {
+  display: none;
+}
+.iconic-icon-picker .ifm-matches > span {
+  grid-column: 1 / -1;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.iconic-icon-picker .ifm-matches button {
+  background: transparent;
+  box-shadow: none;
+  font-size: 1.3rem;
+  padding: 0;
+  cursor: var(--cursor-link);
+}
+.iconic-icon-picker .ifm-matches button:is(:hover, :focus-visible) {
+  background: var(--background-modifier-hover);
+}
+.nav-files-container .iconic-icon:has(> .ifm-legacy) > :is(.svg-icon, .iconic-emoji) {
+  display: none;
+}
+.nav-files-container .iconic-icon > .ifm-legacy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  object-fit: contain;
+  font: 700 9px/1 var(--font-interface);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.nav-files-container .iconic-icon > .ifm-glyph {
+  font-size: var(--icon-size);
+}
+.nav-files-container .iconic-icon > .ifm-calendar {
+  background: linear-gradient(var(--sy-calendar-color, var(--interactive-accent)) 24%, #ecf2f7 24%);
+  border-radius: 3px;
+  color: #223142;
+  padding-top: 4px;
+  font-size: 8px;
+}

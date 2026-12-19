@@ -1,9 +1,10 @@
 {
   "id": "siyuan-tree",
-  "name": "思源文档树",
-  "version": "2.0.0",
+  "name": "SiYuan Doc Tree",
+  "version": "2.0.2",
   "minAppVersion": "1.8.7",
-  "description": "为文档、文件夹和文件夹笔记设置 Emoji 或图标；配合 Folder notes 使用，不接管文件夹笔记的打开与折叠。",
-  "author": "SiYuan to Obsidian",
-  "isDesktopOnly": false
+  "description": "Set emoji or Lucide icons for documents, folders, and folder notes with Folder notes, without taking over folder clicks or collapse.",
+  "author": "HibernalGlow",
+  "isDesktopOnly": false,
+  "authorUrl": "https://github.com/HibernalGlow"
 }

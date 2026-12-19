@@ -1,0 +1,10 @@
+{
+  "id": "siyuan-references",
+  "name": "SiYuan References",
+  "version": "1.0.0",
+  "minAppVersion": "1.15.1",
+  "description": "Compact long reference paths and scope FakeLink virtual references to the current folder with regex filters.",
+  "author": "HibernalGlow",
+  "isDesktopOnly": true,
+  "authorUrl": "https://github.com/HibernalGlow"
+}

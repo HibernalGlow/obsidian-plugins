@@ -1,79 +1,47 @@
 const {Plugin} = require("obsidian");
 
-// Read only visible properties. Prefer content over fields already represented
-// by the note title and artwork. Keep dates as a separate, compact line.
-const labels = new Map(Object.entries({
-  created: "创建", updated: "更新", tags: "标签", title: "标题", icon: "图标", banner: "封面",
-}));
-
-function summaryFields(editor) {
+// Keep the editor's actual inputs, icons, links and Pretty Properties pills.
+function cardLayout(editor) {
   const values = new Map(editor.properties.map(({key, value}) => [key, value]));
-  const fields = [], dates = [], decoration = [];
+  const cards = [];
   for (const row of editor.propertyListEl.children) {
     const key = row.dataset.propertyKey;
     if (!key || !row.offsetHeight) continue;
-    const raw = values.get(key);
-    const text = (Array.isArray(raw) ? raw : [raw])
-      .filter(item => item != null && typeof item !== "object")
-      .map(item => typeof item === "boolean" ? (item ? "是" : "否") : String(item))
-      .join(" · ").replace(/\[\[([^\]]+)\]\]/g, (_, link) => link.split("|").pop()).trim();
-    if (!text) continue;
+    if (/^(title|icon|banner(?:_.*)?|cover|cssclasses|siyuan_.*)$/i.test(key)) continue;
+    const value = values.get(key);
+    const item = Array.isArray(value) && value.length === 1 ? value[0] : value;
     const date = /^(created|updated|创建时间|更新时间)$/i.test(key);
-    const name = labels.get(key.toLowerCase()) || key;
-    const field = {name, text: date ? text.replace(/^(\d{4}-\d\d-\d\d)[T ].*$/, "$1") : text};
-    if (date) dates.push(field);
-    else if (/^(title|icon|banner(?:_.*)?|cover|cssclasses|siyuan_.*)$/i.test(key)) decoration.push(field);
-    else fields.push(field);
+    const short = key.length <= 3 && item != null && typeof item !== "object" && (typeof item === "boolean" || String(item).length <= 4);
+    cards.push([row, date ? "date" : short ? "short" : "wide"]);
   }
-  return {fields: fields.length || dates.length ? fields : decoration, dates};
+  return cards;
 }
 
+/** Watch one Markdown pane. The native heading still controls manual collapse. */
 function watchProperties(view) {
   const editor = view.metadataEditor;
-  const { containerEl, contentEl, headingEl, propertyListEl } = editor;
+  const {containerEl, contentEl, headingEl, propertyListEl} = editor;
   const win = containerEl.ownerDocument.defaultView;
-  const originalRole = headingEl.getAttribute("role");
-  const originalExpanded = headingEl.getAttribute("aria-expanded");
-  let file, opened = false, tight = false, frame = 0, lastSummary;
-  const action = headingEl.createSpan({cls:"neo-property-action"});
-  const summary = headingEl.createSpan({cls:"neo-property-summary"});
-  headingEl.setAttribute("role", "button");
+  const action = containerEl.createEl("button", {cls:"clickable-icon neo-property-action"});
+  action.type = "button";
+  headingEl.after(action);
+  let file, opened = false, frame = 0, marked = new Map();
 
-  function render(compact) {
-    const collapsed = containerEl.classList.contains("is-collapsed");
-    const data = compact ? summaryFields(editor) : null;
-    if (data && !data.fields.length && !data.dates.length) {
-      tight = compact = false;
+  function render(tight, cards = []) {
+    const compact = tight && !opened;
+    const next = new Map(compact ? cards : []);
+    for (const row of marked.keys()) {
+      if (!next.has(row)) delete row.dataset.neoCard;
     }
-    containerEl.classList.toggle("neo-properties-tight", tight && !collapsed);
+    for (const [row, kind] of next) {
+      if (row.dataset.neoCard !== kind) row.dataset.neoCard = kind;
+    }
+    marked = next;
+    containerEl.classList.toggle("neo-properties-tight", tight);
     containerEl.classList.toggle("neo-properties-compact", compact);
-    headingEl.setAttribute("aria-expanded", String(!compact && !collapsed));
-    if (!tight || collapsed) return;
     const label = compact ? "展开全部" : "精简显示";
     if (action.textContent !== label) action.textContent = label;
-    if (!compact) return;
-    const {fields, dates} = data;
-    const columns = Math.max(1, Math.min(5, Math.floor(headingEl.clientWidth / 88)));
-    const limit = columns * 2;
-    const signature = JSON.stringify([columns, fields, dates]);
-    if (signature === lastSummary) return;
-    lastSummary = signature;
-    summary.replaceChildren();
-    if (fields.length) {
-      const grid = summary.createSpan({cls:"neo-property-grid"});
-      grid.style.setProperty("--neo-columns", Math.min(columns, fields.length));
-      for (const {name, text} of fields.slice(0, limit)) {
-        const item = grid.createSpan({cls:"neo-property-item"});
-        item.createSpan({text:name});
-        item.createSpan({text});
-        item.title = name + "  " + text;
-      }
-    }
-    if (dates.length || fields.length > limit) {
-      const line = summary.createSpan({cls:"neo-property-dates"});
-      for (const {name, text} of dates.slice(0, 2)) line.createSpan({text:name + " " + text});
-      if (fields.length > limit) line.createSpan({text:"+" + (fields.length - limit)});
-    }
+    action.setAttribute("aria-expanded", String(!compact));
   }
 
   function update() {
@@ -81,25 +49,26 @@ function watchProperties(view) {
       file = view.file;
       opened = false;
     }
-    if (!file || !headingEl.offsetHeight || !view.contentEl.clientHeight) return;
-    if (view.canShowProperties?.() === false || containerEl.classList.contains("is-collapsed")) {
-      tight = false;
+    if (!file || view.canShowProperties?.() === false || containerEl.classList.contains("is-collapsed")) {
       render(false);
       return;
     }
     const scroller = containerEl.closest(".cm-scroller, .markdown-preview-view");
-    if (!scroller || !scroller.clientHeight) return;
-    // Subtract the summary itself to measure the full layout even when compact.
+    if (!scroller?.clientHeight || !headingEl.offsetHeight) return;
+    // Don't move a focused input while typing, including when a soft keyboard opens.
+    if (contentEl.matches(":focus-within")) return;
     const height = scroller.clientHeight;
-    const top = contentEl.getBoundingClientRect().top - scroller.getBoundingClientRect().top
-      + scroller.scrollTop - summary.offsetHeight;
+    const top = contentEl.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
     const margin = parseFloat(getComputedStyle(containerEl).marginBottom) || 0;
     const reserve = Math.min(260, Math.max(160, height * 0.25));
     const available = height - top - margin - reserve;
-    tight = contentEl.scrollHeight > 95 && contentEl.scrollHeight > available + (tight ? 0 : 8);
-    if (!tight) opened = false;
-    if (contentEl.matches(":focus-within")) opened = true;
-    render(tight && !opened);
+    // Read the natural height synchronously, restoring the layout before paint.
+    const wasTight = containerEl.classList.contains("neo-properties-tight");
+    containerEl.classList.remove("neo-properties-compact");
+    const fullHeight = contentEl.scrollHeight;
+    const cards = fullHeight > Math.max(95, available + (wasTight ? 0 : 8)) ? cardLayout(editor) : [];
+    if (!cards.length) opened = false;
+    render(cards.length > 0, cards);
   }
 
   function schedule() {
@@ -110,22 +79,9 @@ function watchProperties(view) {
     });
   }
 
-  function toggle(event) {
-    const key = event.type === "click" ? "click" : event.key;
-    if (event.type !== "click" && (event.isComposing || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey)) return;
-    if (!["click", "Enter", " ", "ArrowRight", "ArrowLeft"].includes(key)) return;
-    if (tight && !containerEl.classList.contains("is-collapsed")) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      opened = key === "ArrowRight" || (key !== "ArrowLeft" && !opened);
-      if (!opened && contentEl.matches(":focus-within")) headingEl.focus({preventScroll:true});
-      render(!opened);
-    } else if (key === "Enter" || key === " ") {
-      event.preventDefault();
-      headingEl.click();
-    } else {
-      opened = key === "ArrowRight" || (key === "click" && containerEl.classList.contains("is-collapsed"));
-    }
+  function toggle() {
+    opened = !opened;
+    update();
   }
 
   const observer = new ResizeObserver(schedule);
@@ -134,23 +90,18 @@ function watchProperties(view) {
   }
   const changes = new MutationObserver(schedule);
   changes.observe(propertyListEl, {subtree:true, childList:true, characterData:true});
-  headingEl.addEventListener("click", toggle, true);
-  headingEl.addEventListener("keydown", toggle, true);
+  action.addEventListener("click", toggle);
+  contentEl.addEventListener("focusout", schedule);
   return {
-    schedule,
+    editor, schedule,
     dispose() {
       changes.disconnect();
       observer.disconnect();
       win.cancelAnimationFrame(frame);
-      headingEl.removeEventListener("click", toggle, true);
-      headingEl.removeEventListener("keydown", toggle, true);
-      containerEl.classList.remove("neo-properties-compact", "neo-properties-tight");
-      summary.remove();
+      contentEl.removeEventListener("focusout", schedule);
+      action.removeEventListener("click", toggle);
+      render(false);
       action.remove();
-      for (const [name, value] of [["role", originalRole], ["aria-expanded", originalExpanded]]) {
-        if (value === null) headingEl.removeAttribute(name);
-        else headingEl.setAttribute(name, value);
-      }
     },
   };
 }
@@ -194,7 +145,10 @@ module.exports = class NeoFusion extends Plugin {
       const editor = view.metadataEditor;
       if (!editor?.headingEl || !editor.contentEl || !editor.containerEl || !editor.propertyListEl || !Array.isArray(editor.properties)) continue;
       views.add(view);
-      if (!this.properties.has(view)) this.properties.set(view, watchProperties(view));
+      if (this.properties.get(view)?.editor !== editor) {
+        this.properties.get(view)?.dispose();
+        this.properties.set(view, watchProperties(view));
+      }
       this.properties.get(view).schedule();
     }
     for (const [view, watcher] of this.properties) {

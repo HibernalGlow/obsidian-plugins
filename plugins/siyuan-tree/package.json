@@ -1,6 +1,6 @@
 {
   "name": "@obsidian-plugins/siyuan-tree",
-  "version": "2.0.0",
+  "version": "2.0.2",
   "private": true,
   "description": "为文档、文件夹和文件夹笔记设置 Emoji 或图标；配合 Folder notes 使用，不接管文件夹笔记的打开与折叠。",
   "obsidianPlugin": {

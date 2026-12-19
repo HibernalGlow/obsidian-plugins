@@ -1,0 +1,9 @@
+{
+  "name": "@obsidian-plugins/siyuan-references",
+  "version": "1.0.0",
+  "private": true,
+  "obsidianPlugin": {
+    "id": "siyuan-references",
+    "assets": ["manifest.json", "main.js"]
+  }
+}

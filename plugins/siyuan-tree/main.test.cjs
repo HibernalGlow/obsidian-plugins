@@ -41,6 +41,8 @@ function makeRow(path, folder) {
     inner: {},
     toggled,
     classList: {
+      add: name => classes.add(name),
+      remove: name => classes.delete(name),
       contains: name => classes.has(name),
       toggle: (name, force) => { toggled.push(name); return !!force; },
     },
@@ -50,14 +52,23 @@ function makeRow(path, folder) {
       if (selector === ":scope > .tree-item-inner") return row.inner;
       return null;
     },
-    insertBefore(node) { row.icon = node; return node; },
+    insertBefore(node) {
+      row.icon = node;
+      node.closest = selector => {
+        if (selector === ".sy-tree-icon[role=button]" && node.attributes.role === "button") return node;
+        if (selector === ".nav-files-container") return row.root;
+        if (selector === ".tree-item-self[data-path]") return row;
+        return null;
+      };
+      return node;
+    },
   };
   return row;
 }
 
 async function fixture({folderNotes = [], api = true, apiThrows = false, data = {notebooks: {Book: ""}}} = {}) {
   const events = {}, cleanup = [], frames = new Set(), roots = new Set(), icons = [];
-  const warnings = [];
+  const warnings = [], panels = [], notices = [], saves = [];
   const on = (key, fn) => (events[key] ??= []).push(fn);
   const emit = (key, file) => (events[key] || []).forEach(callback => callback(file));
   const flush = () => { for (const fn of [...frames]) { frames.delete(fn); fn(); } };
@@ -71,6 +82,7 @@ async function fixture({folderNotes = [], api = true, apiThrows = false, data = 
   class TFolder { constructor(path) { this.path = path; } }
   class Plugin {
     loadData() { return data; }
+    saveData(value) { saves.push(value); }
     register(fn) { cleanup.push(fn); }
     registerDomEvent() {}
     registerEvent() {}
@@ -78,6 +90,8 @@ async function fixture({folderNotes = [], api = true, apiThrows = false, data = 
   const note = new TFile("Book/Note.md", {siyuan_id: "abc", icon: "📖"});
   const page = new TFile("Book/Page.md", {icon: "📝"});
   const files = new Map([
+    ["Book", new TFolder("Book")],
+    ["assets", new TFolder("assets")],
     ["Book/Note", new TFolder("Book/Note")],
     ["Book/Note.md", note],
     ["Book/Plain", new TFolder("Book/Plain")],
@@ -85,6 +99,8 @@ async function fixture({folderNotes = [], api = true, apiThrows = false, data = 
     ["Book/Page.md", page],
   ]);
   const rows = [
+    makeRow("Book", true),
+    makeRow("assets", true),
     makeRow("Book/Note", true),
     makeRow("Book/Note.md", false),
     makeRow("Book/Plain", true),
@@ -93,6 +109,7 @@ async function fixture({folderNotes = [], api = true, apiThrows = false, data = 
     makeRow("/", true),
   ];
   const document = {
+    body: {tagName: "BODY", classList: {contains: () => false}},
     querySelectorAll: selector =>
       selector === ".sy-tree-icon" ? icons.filter(icon => !icon.removed) : [],
     createElement: () => {
@@ -101,20 +118,40 @@ async function fixture({folderNotes = [], api = true, apiThrows = false, data = 
       return icon;
     },
   };
+  const listeners = {click: new Set(), keydown: new Set()};
+  document.defaultView = {
+    document,
+    addEventListener(type, fn, capture) { assert.equal(capture, true); listeners[type].add(fn); },
+    removeEventListener(type, fn, capture) { assert.equal(capture, true); listeners[type].delete(fn); }
+  };
+  const activate = (target, extra = {}) => {
+    const event = {target, type: "click", button: 0, ...extra,
+      preventDefault() { this.defaultPrevented = true; }, stopPropagation() { this.stopped = true; }};
+    for (const fn of listeners[event.type]) fn(event);
+    return !!(event.defaultPrevented && event.stopped);
+  };
+  class Modal {
+    constructor(app) { this.app = app; this.modalEl = {isConnected: false}; }
+    open() { this.modalEl.isConnected = true; panels.push(this); }
+    close() { this.modalEl.isConnected = false; this.onClose?.(); }
+  }
   const tree = { calls: 0, applySearchFilter() { this.calls++; } };
   const view = {
     navFileContainerEl: {
-      querySelectorAll: selector => selector === ".tree-item-self[data-path]" ? rows : [],
+      ownerDocument: document,
+      querySelectorAll: selector => selector === ".tree-item-self[data-path]" ? rows : document.querySelectorAll(selector),
     },
     fileItems: {},
     tree,
   };
+  for (const row of rows) row.root = view.navFileContainerEl;
   const context = {
     module: {}, document, window: {}, console: {warn: (...args) => warnings.push(args)},
-    require: () => ({TFile, TFolder, Plugin, Modal: class {}, setIcon() {}, getIcon: () => null, Notice: class {}}),
+    require: () => ({TFile, TFolder, Plugin, Modal, setIcon() {}, getIcon: () => null,
+      Notice: class { constructor(message) { notices.push(message); } }}),
     MutationObserver: class {
       constructor(fn) { this.notify = fn; }
-      observe(root) { roots.add(root); }
+      observe(root, options) { roots.add(root); root.observed = options; }
       disconnect() { roots.clear(); }
     },
     requestAnimationFrame(fn) { frames.add(fn); return fn; },
@@ -133,10 +170,20 @@ async function fixture({folderNotes = [], api = true, apiThrows = false, data = 
       },
     },
   } : {};
+  const titleClicks = new Set();
+  const containerEl = {
+    ownerDocument: document,
+    addEventListener(type, fn, capture) {
+      if (type === "click" && capture) titleClicks.add(fn);
+    },
+    removeEventListener(type, fn, capture) {
+      if (type === "click" && capture) titleClicks.delete(fn);
+    }
+  };
   p.app = {
     workspace: {
       on, onLayoutReady(fn) { fn(); }, getLeavesOfType: () => [{view}],
-      containerEl: {ownerDocument: document}, getActiveFile() { return null; },
+      containerEl, getActiveFile() { return null; },
     },
     plugins: {plugins: {"folder-notes": folderNotesPlugin}},
     metadataCache: {
@@ -144,11 +191,13 @@ async function fixture({folderNotes = [], api = true, apiThrows = false, data = 
       getFileCache: file => file.frontmatter ? {frontmatter: file.frontmatter} : null,
     },
     vault: {on, getAbstractFileByPath: path => files.get(path)},
+    fileManager: {processFrontMatter(file, write) { write(file.frontmatter); }},
   };
   await p.onload();
   flush();
   return {
-    p, view, tree, rows, icons, roots, frames, warnings, note, page, emit, flush, document,
+    p, view, tree, rows, icons, roots, frames, warnings, note, page, emit, flush, document, titleClicks,
+    files, listeners, panels, activate, notices, saves, folderNotesPlugin,
     getApiCalls: () => apiCalls,
     row: path => rows.find(row => row.dataset.path === path),
     dispose() { cleanup.reverse().forEach(fn => fn()); },
@@ -210,7 +259,113 @@ test("edits refresh icons, injected icons are ignored and unload cleans up", asy
   assert.equal(icons.every(icon => icon.removed), true);
 });
 
-function phonePanel() {
+test("honors enable, detach and late load without inferring links from sibling files or the notebook", async () => {
+  const links = [];
+  const {row, p, frames, flush, document, view, note, dispose} = await fixture({
+    data: {notebooks: {Book: "🌇"}}, folderNotes: links,
+  });
+  const folder = row("Book/Note");
+  assert.equal(row("Book").icon.textContent, "🌇");
+  assert.equal(folder.icon.textContent, "📁");
+  assert.equal(row("assets").icon.attributes.role, undefined);
+  assert.ok(view.navFileContainerEl.observed.attributeFilter.includes("class"));
+  assert.ok(!document.body.observed.subtree);
+  const changed = (target, oldValue) => p.observer.notify([
+    {type: "attributes", attributeName: "class", target, oldValue},
+  ]);
+  changed(folder, "nav-folder-title qt-sortable");
+  assert.equal(frames.size, 0);
+  note.frontmatter = {};
+  links.push("Book/Note");
+  folder.classList.add("has-folder-note");
+  changed(folder, "nav-folder-title");
+  changed(document.body, "folder-notes-plugin");
+  assert.equal(frames.size, 1);
+  flush();
+  assert.equal(folder.icon.textContent, "📑");
+  links.pop();
+  folder.classList.remove("has-folder-note");
+  changed(folder, "nav-folder-title has-folder-note");
+  flush();
+  assert.equal(folder.icon.textContent, "📁");
+  dispose();
+});
+
+test("uses the API target even with a custom filename, ignores incompatible APIs and stale files", async () => {
+  const {row, p, page, folderNotesPlugin, files, dispose} = await fixture();
+  const folder = row("Book/Note");
+  const api = folderNotesPlugin.api;
+  api.getEnabledFolderNote = path => path === "Book/Note" ? page : null;
+  p.render();
+  assert.equal(folder.icon.textContent, "📝");
+  assert.equal(JSON.parse(folder.icon.dataset.key)[2], page.path);
+  api.version = "2.0.0";
+  p.render();
+  assert.equal(folder.icon.textContent, "📁");
+  api.version = "1.0.0";
+  page.extension = "canvas";
+  p.render();
+  assert.equal(folder.icon.textContent, "📁");
+  page.extension = "md";
+  files.delete(page.path);
+  p.render();
+  assert.equal(folder.icon.textContent, "📁");
+  dispose();
+});
+
+test("only an icon opens the editor and a changed Folder notes target blocks stale writes in both directions", async () => {
+  const links = ["Book/Note"];
+  const {row, activate, panels, notices, note, saves, dispose} = await fixture({folderNotes: links});
+  const folder = row("Book/Note");
+  for (const target of [folder, folder.inner, {closest: () => null}, row("assets").icon])
+    assert.equal(activate(target), false);
+  for (const extra of [{button: 2}, {type: "keydown", key: "ArrowDown"}, {defaultPrevented: true}])
+    assert.equal(activate(folder.icon, extra), false);
+  assert.equal(activate(folder.icon), true);
+  assert.equal(panels[0].file, note);
+  links.pop();
+  await panels[0].apply("🍃");
+  assert.match(notices[0], /关联已变更/);
+  assert.equal(note.frontmatter.icon, "📖");
+  panels[0].close();
+  // The DOM still carries the former note's key before the next frame.
+  assert.equal(activate(folder.icon, {type: "keydown", key: "Enter"}), true);
+  assert.equal(panels[1].file.path, "Book/Note");
+  links.push("Book/Note");
+  await panels[1].apply("🍃");
+  assert.match(notices[1], /关联已变更/);
+  assert.equal(saves.length, 0);
+  panels[1].close();
+  assert.equal(activate(folder.icon, {type: "keydown", key: " "}), true);
+  await panels[2].apply("🎀");
+  assert.deepEqual(note.frontmatter, {siyuan_id: "abc", icon: "🎀"});
+  assert.equal(saves.length, 0);
+  dispose();
+});
+
+test("a replaced explorer releases listeners and dialogs, and remounting adds only one handler", async () => {
+  const {p, row, view, activate, panels, listeners, dispose} = await fixture();
+  const root = view.navFileContainerEl;
+  activate(row("Book/Plain").icon);
+  view.navFileContainerEl = null;
+  p.render();
+  assert.equal(panels[0].modalEl.isConnected, false);
+  assert.equal(listeners.click.size, 0);
+  assert.equal(listeners.keydown.size, 0);
+  view.navFileContainerEl = root;
+  p.render();
+  p.render();
+  assert.equal(listeners.click.size, 1);
+  assert.equal(listeners.keydown.size, 1);
+  assert.ok(activate(row("Book/Plain").icon));
+  assert.equal(panels.length, 2);
+  dispose();
+  assert.equal(listeners.click.size, 0);
+  assert.equal(listeners.keydown.size, 0);
+  assert.equal(panels[1].modalEl.isConnected, false);
+});
+
+function titlePanel() {
   const panels = [], notices = [], listeners = new Set();
   class TFile {}
   class Modal {
@@ -250,7 +405,7 @@ function phonePanel() {
 }
 
 test("title taps reuse the dialog, cancel without editing, release on unload and allow remount", () => {
-  const {panels,tap,fm,dispose,mount} = phonePanel();
+  const {panels,tap,fm,dispose,mount} = titlePanel();
   assert.ok(tap());
   tap();
   assert.equal(panels.length,1);
@@ -267,7 +422,7 @@ test("title taps reuse the dialog, cancel without editing, release on unload and
 });
 
 test("unrelated, embedded, protected, stale and unsupported title taps keep their native behavior", () => {
-  const {panels,tap,icon,file,fm,app,dispose} = phonePanel();
+  const {panels,tap,icon,file,fm,app,dispose} = titlePanel();
   for (const option of [{target:{}},{button:2},{ctrlKey:true},{detail:2},{defaultPrevented:true}])
     assert.equal(tap(option),false);
   const location = icon.closest;
@@ -291,7 +446,7 @@ test("unrelated, embedded, protected, stale and unsupported title taps keep thei
 });
 
 test("save writes only the current note icon and rejects an intervening edit", async () => {
-  const {panels,tap,fm,notices,dispose} = phonePanel();
+  const {panels,tap,fm,notices,dispose} = titlePanel();
   tap();
   fm.icon = "🌱";
   await panels[0].apply("📚");
@@ -302,4 +457,56 @@ test("save writes only the current note icon and rejects an intervening edit", a
   assert.deepEqual(fm,{icon:"📚",title:"Unchanged"});
   assert.equal(panels[0].modalEl.isConnected,false);
   dispose();
+});
+
+test("desktop loads the title picker, opens it for the active note and respects opt-out", async () => {
+  const {p, note, titleClicks, panels, dispose} = await fixture();
+  assert.equal(titleClicks.size, 1);
+  const contentEl = {};
+  p.app.workspace.activeLeaf = {view: {file: note, contentEl, getViewType: () => "markdown"}};
+  p.app.workspace.getActiveFile = () => note;
+  p.app.plugins.getPlugin = id => id === "pretty-properties"
+    ? {settings: {enableIcon: true, iconProperty: "icon"}} : null;
+  const icon = {closest: () => contentEl, querySelector: () => ({textContent: note.frontmatter.icon})};
+  const click = {target: {closest: () => icon}, button: 0, detail: 1,
+    preventDefault() { this.defaultPrevented = true; }, stopPropagation() { this.stopped = true; }};
+  for (const handler of titleClicks) handler(click);
+  assert.equal(panels.length, 1);
+  assert.equal(panels[0].file, note);
+  assert.ok(click.defaultPrevented && click.stopped);
+  dispose();
+  assert.equal(titleClicks.size, 0);
+  assert.equal(panels[0].modalEl.isConnected, false);
+  const off = await fixture({data: {titleEmoji: false}});
+  assert.equal(off.titleClicks.size, 0);
+  off.dispose();
+});
+
+test("Iconic owns the explorer, while title Emoji still use the classic picker", async () => {
+  const { p, note, row, roots, titleClicks, panels, dispose } = await fixture();
+  let iconic = {};
+  p.app.plugins.getPlugin = id => id === "iconic" ? iconic :
+    id === "pretty-properties" ? {settings: {enableIcon: true, iconProperty: "icon"}} : null;
+  p.render();
+  assert.equal(roots.size, 0);
+  assert.equal(p.editors.size, 0);
+  assert.equal(titleClicks.size, 1);
+  const contentEl = {};
+  p.app.workspace.activeLeaf = {view: {file: note, contentEl, getViewType: () => "markdown"}};
+  p.app.workspace.getActiveFile = () => note;
+  const icon = {closest: () => contentEl, querySelector: () => ({textContent: note.frontmatter.icon})};
+  const event = {target: {closest: () => icon}, button: 0, detail: 1,
+    preventDefault() { this.defaultPrevented = true; }, stopPropagation() {}};
+  assert.equal(p.titleEmojiApi.version, 1);
+  assert.ok(p.titleEmojiApi.open(event));
+  for (const handler of titleClicks) handler(event);
+  assert.equal(panels.length, 1);
+  assert.equal(panels[0].file, note);
+  iconic = null;
+  p.render();
+  assert.ok(roots.size);
+  assert.ok(row("Book/Note.md").icon);
+  dispose();
+  assert.equal(p.titleEmojiApi, undefined);
+  assert.equal(panels[0].modalEl.isConnected, false);
 });

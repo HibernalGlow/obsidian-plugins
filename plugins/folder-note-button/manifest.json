@@ -1,0 +1,10 @@
+{
+  "id": "folder-note-button",
+  "name": "Folder Note Button",
+  "version": "1.0.0",
+  "minAppVersion": "1.15.1",
+  "description": "Add a button on folder rows to create and open a Markdown folder note through Folder notes.",
+  "author": "HibernalGlow",
+  "isDesktopOnly": true,
+  "authorUrl": "https://github.com/HibernalGlow"
+}

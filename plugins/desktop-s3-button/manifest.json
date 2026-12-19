@@ -1,0 +1,10 @@
+{
+  "id": "desktop-s3-button",
+  "name": "S3 Status Sync",
+  "version": "1.0.0",
+  "minAppVersion": "1.15.1",
+  "description": "Add a clickable status bar button that runs S3 Sync + Backup manual sync when no official remote vault is bound.",
+  "author": "HibernalGlow",
+  "isDesktopOnly": true,
+  "authorUrl": "https://github.com/HibernalGlow"
+}

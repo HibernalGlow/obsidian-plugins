@@ -1,0 +1,9 @@
+{
+  "name": "@obsidian-plugins/folder-note-button",
+  "version": "1.0.0",
+  "private": true,
+  "obsidianPlugin": {
+    "id": "folder-note-button",
+    "assets": ["manifest.json", "main.js", "styles.css"]
+  }
+}

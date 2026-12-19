@@ -122,89 +122,53 @@ body.neo-ribbon-vault-profile:not(.is-mobile):not(.hide-vault-switcher-off)
   padding-bottom: 8px;
 }
 
-/* The full editor stays measurable while the heading shows a read-only summary. */
-.metadata-container.neo-properties-compact > .metadata-content {
-  max-height: 0;
-  min-height: 0;
-  overflow: clip;
-  visibility: hidden;
-  pointer-events: none;
-}
-
-.neo-property-summary, .neo-property-action {
+/* The native heading and the property editor retain their theme and controls. */
+.metadata-container > .neo-property-action {
   display: none;
 }
-
-.metadata-container.neo-properties-tight > .metadata-properties-heading {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  width: 100%;
-  min-height: 36px;
-  cursor: pointer;
-  padding: 0;
-  margin-bottom: 8px;
-
-  > .collapse-indicator { display: none; }
-  > .metadata-properties-title { font-size: .9em; font-weight: 550; }
-  > .neo-property-action {
-    display: inline-flex;
-    gap: 6px;
-    align-items: center;
-    color: var(--text-accent);
-    font-size: .8em;
-    min-height: 36px;
-  }
-  > .neo-property-action::after {
-    content: "";
-    width: .45em;
-    height: .45em;
-    border: solid currentColor;
-    border-width: 0 1.5px 1.5px 0;
-    transform: rotate(225deg);
-    margin: 3px 3px 0 0;
-  }
+.metadata-container.neo-properties-tight > .neo-property-action {
+  display: flex;
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  min-height: 28px;
+  font-size: var(--metadata-label-font-size, .82em);
 }
 
-.metadata-container.neo-properties-compact > .metadata-properties-heading {
-  > .neo-property-action::after { transform: rotate(45deg); margin-block: 0 3px; }
-  > .neo-property-summary {
-    grid-column: 1 / -1;
-    display: block;
-    min-width: 0;
-    line-height: 1.4;
-    color: var(--text-normal);
-    text-align: start;
-  }
-}
-
-.neo-property-grid {
-  display: grid;
-  grid-template-columns: repeat(var(--neo-columns), minmax(0, 1fr));
+/* Match the specificity of pretty-property-cards without copying its visuals. */
+.workspace-split.mod-root .workspace-leaf-content[data-type="markdown"]
+:is(.cm-sizer, .markdown-preview-sizer > .mod-header) > .metadata-container.neo-properties-tight.neo-properties-compact:not(.markdown-embed *)
+.metadata-content > .metadata-properties:has(> .metadata-property[data-neo-card]) {
+  flex-flow: row wrap;
   gap: 6px;
+
+  > .metadata-property:not([data-neo-card]) { display: none; }
+  > .metadata-property[data-neo-card] { flex: 1 1 100%; min-width: 0; }
+  > .metadata-property[data-neo-card="short"] { flex-basis: max(94px, 30%); }
+  > .metadata-property[data-neo-card="date"] { flex-basis: max(300px, 46%); order: 1; }
+
+  @container property-cards (max-width: 400px) {
+    > .metadata-property[data-neo-card="short"] {
+      padding: 2px 4px;
+      .multi-select-container { padding-inline: 3px; }
+      .metadata-input-longtext { margin-inline: 3px; }
+    }
+    > .metadata-property[data-neo-card="date"] {
+      flex-direction: row;
+      align-items: center;
+      padding: 2px 6px;
+      .metadata-property-key { width: 100px; }
+      .metadata-property-value { width: auto; }
+      .metadata-input-longtext { margin-inline: 0; }
+    }
+  }
+  @container property-cards (min-width: 401px) {
+    > .metadata-property[data-neo-card="short"] {
+      flex-basis: max(178px, 30%);
+      .metadata-property-key { width: 80px; }
+    }
+  }
 }
-
-.neo-property-item {
-  display: flex;
-  flex-direction: column;
-  padding: 7px 10px;
-  gap: 2px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--background-primary-alt) 66%, var(--background-primary));
-  border: 1px solid var(--background-modifier-border);
-  min-width: 0;
-
-  > span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
-  > span:first-child { font-size: .75em; color: var(--text-muted); }
-  > span:last-child { font-size: .95em; font-weight: 550; }
-}
-
-.neo-property-dates {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 14px;
-  padding-block-start: 7px;
-  font-size: .75em;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
+.metadata-container.neo-properties-compact > .metadata-content > .metadata-add-button {
+  display: none;
 }

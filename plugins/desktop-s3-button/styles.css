@@ -1,0 +1,28 @@
+/* The host item automatically reappears when its sibling is removed. */
+.status-bar > .status-bar-item.plugin-sync:has(+ .desktop-s3-button) {
+  display: none !important;
+}
+
+.status-bar > .desktop-s3-button {
+  cursor: pointer;
+}
+
+.status-bar > .desktop-s3-button:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+.status-bar > .desktop-s3-button[aria-busy="true"] {
+  color: var(--text-accent);
+  cursor: progress;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .status-bar > .desktop-s3-button[aria-busy="true"] svg {
+    animation: desktop-s3-spin 1s linear infinite;
+  }
+}
+
+@keyframes desktop-s3-spin {
+  to { transform: rotate(360deg); }
+}

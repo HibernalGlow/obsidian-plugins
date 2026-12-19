@@ -1,0 +1,9 @@
+{
+  "name": "@obsidian-plugins/iconic-frontmatter",
+  "version": "1.0.1",
+  "private": true,
+  "obsidianPlugin": {
+    "id": "iconic-frontmatter",
+    "assets": ["manifest.json", "main.js", "styles.css"]
+  }
+}

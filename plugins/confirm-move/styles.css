@@ -1,0 +1,13 @@
+.confirm-move-modal .confirm-move-path {
+  padding: var(--size-4-2) var(--size-4-3);
+  margin: var(--size-4-1) 0 var(--size-4-3);
+  background: var(--background-secondary);
+  border-radius: var(--radius-s);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
+}
+.confirm-move-modal .confirm-move-label {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}

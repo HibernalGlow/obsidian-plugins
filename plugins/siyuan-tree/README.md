@@ -1,22 +1,66 @@
+# SiYuan Doc Tree
+
+Set emoji or Lucide icons for Markdown documents, ordinary folders, and Folder notes documents without taking over folder clicks, collapse, or sorting.
+
+This repository is generated from the [obsidian-plugins monorepo](https://github.com/HibernalGlow/obsidian-plugins/tree/main/plugins/siyuan-tree). Make changes in the monorepo; the market repository is a one-way mirror refreshed on each release.
+
+## Features
+
+- Adds an icon button to file tree rows for documents, folders, and folder notes. Click an icon to open the icon picker; choose an emoji, Lucide icon, Chinese abbreviation, image path, or SiYuan calendar value and save.
+- Uses the Folder notes 1.8.29 public API 1.0.0 to recognize folder notes. When Folder notes is disabled or its API is missing, folder note icons are skipped while normal folders and documents keep working.
+- Stores folder note icons in the parent note's `icon` frontmatter (shared with Pretty Properties); ordinary folder and notebook icons are saved in this plugin's `data.json`.
+- Supports optional Chinese Emoji Picker 1.0.0 for categorized and Chinese/English emoji search, with a built-in 30-emoji fallback and random preview.
+- Shows default 📄/📁/📑 icons, skips `assets/` and `_思源原档/`, and lets File explorer, Folder notes, Quiet Tree, and Iconic handle their own interactions. Since 2.0.0 it no longer merges same-name notes or modifies file explorer filtering.
+- Provides `titleEmojiApi` v1 for companion plugins such as Iconic Frontmatter, and yields file tree icons when Iconic is loaded. Restores native behavior when disabled; no network requests.
+
+## Compatibility
+
+Obsidian 1.8.7 or later; verified with Obsidian 1.15.1, Folder notes 1.8.29, Quiet Tree 0.6.0, Pretty Properties 2.3.8, and optional Chinese Emoji Picker 1.0.0. Verified on macOS desktop; mobile was not tested for 2.0.x. UI labels are currently Chinese.
+
+## Development
+
+Source of truth: https://github.com/HibernalGlow/obsidian-plugins/tree/main/plugins/siyuan-tree
+
+```sh
+node --test plugins/siyuan-tree/main.test.cjs
+pnpm validate
+pnpm package -- siyuan-tree
+pnpm deploy:vault -- siyuan-tree
+pnpm market:publish -- siyuan-tree
+```
+
+## 中文说明
+
 # 思源文档树
 
-本地 Obsidian 插件。自 2.0.0 起只负责文档树图标：为 Markdown 文档、普通文件夹和文件夹笔记提供 Emoji/图标显示与编辑。文件夹笔记的创建、打开、折叠、隐藏笔记行和排序分别交给社区插件 Folder notes 与 Quiet Tree；本插件不再合并同名文件、不拦截文件夹文字点击，也不修改文件列表筛选。
+自 2.0.0 起，思源文档树只提供文档和文件夹图标的显示与编辑。Folder notes 独立管理文件夹笔记的创建、关联、打开、折叠和隐藏重复行。Quiet Tree 负责排序。
 
-两个插件均可单独停用：停用 Folder notes 后文件夹恢复原生点击展开，停用本插件后图标与 Emoji 选择器消失，磁盘上的文件、笔记属性和 Folder notes 配置不会改变。
+**Mac 主库用思源文档树 2.0.2 显示经典标题 Emoji 面板。** Iconic 已加载时，思源文档树自动让出文件列表，不挂载图标或目录点击监听。关闭 Iconic 后，思源文档树可恢复下述目录功能。单独停用思源文档树后，标题图标回到 Iconic。
 
 ## 配合 Folder notes
 
-- 通过 Folder notes 1.8.29 的公开 API 1.0.0（`app.plugins.plugins["folder-notes"].api.getEnabledFolderNote(folderPath)`）识别文件夹笔记。Folder notes 未启用、API 缺失或不兼容时跳过文件夹笔记图标；出错只提示一次并回退为普通文件夹图标。
-- 本库采用的 Folder notes 设置：Storage location = Parent folder，Folder note name = `{{folder_name}}`，Hide folder note = 开，Disable folder collapsing = 开（`enableCollapsing: false`），Supported file types 仅 `md`。这样 `Project/Thesis.md` 与 `Project/Thesis/` 组成思源式文档型文件夹：点击文件夹名打开父笔记，点击箭头展开；任意文件夹只要存在同级同名笔记即可生效，不再要求 `siyuan_id` 或顶层笔记本登记。
-- 文件夹笔记的图标保存在父笔记 frontmatter 的 `icon` 属性，与 Pretty Properties 共用；普通文件夹和顶层笔记本的图标保存在本插件 `data.json`（`folders`、`notebooks`），恢复默认会删除文件夹自定义项。旧版留下的同名笔记、`siyuan_id`、`notebooks` 和 `folders` 配置继续有效，无需迁移。
-- 点击目录行上的图标打开图标编辑器。Folder notes 在 document 捕获阶段监听点击，本插件改在 window 捕获阶段拦截图标点击并阻止继续传播，因此编辑图标不会同时打开文件夹笔记或折叠文件夹。
+在 Mac 主库的文件列表中右键目标，打开 **Folder note commands**。
+
+| 当前对象 | 选择命令 | 结果 |
+| --- | --- | --- |
+| 已有普通文件夹 | Create Markdown folder note | 在文件夹旁创建同名 Markdown 笔记 |
+| 已有 Markdown 笔记，旁边尚无同名文件夹 | Create folder note | 建立同名文件夹，沿用原笔记 |
+| 已关联的文件夹 | Open folder note 或 Detach folder note | 打开笔记或解除关联，解除时保留笔记和文件夹 |
+
+主库的 Folder notes 1.8.29 使用 Parent folder、`{{folder_name}}` 和 `md`，开启单击打开和隐藏笔记行，关闭自动创建和点击名称折叠。以 `Project/Thesis/` 与同级的 `Project/Thesis.md` 为例，点名称打开笔记，点箭头展开或收起子项。已关联的文件夹无需重复创建。普通文件夹仍能单击展开。
+
+### 可选的思源图标适配
+
+- 通过 `app.plugins.getPlugin("folder-notes").api.getEnabledFolderNote(folderPath)` 查询关联，支持 API 1.x，已核对 1.0.0。排除、解除关联、依赖未启用、接口不兼容或返回失效文件时按普通文件夹显示。接口异常只记录一次警告。不会根据同名文件或 `siyuan_id` 自行配对。
+- 文件夹笔记图标来自对应 Markdown 笔记的 `icon` 属性，与 Pretty Properties 共用。普通文件夹和顶层笔记本按完整路径读取本插件 `data.json` 的 `folders` 和 `notebooks`，子文件夹不继承顶层图标。恢复默认会删除该文件夹的自定义项。
+- 在文件树所属窗口，仅对本插件的图标按钮处理单击、回车或空格。打开编辑器和保存时重新查询关联。期间若已解除关联或更换目标，取消写入并提示重新打开。文件夹名称、箭头、菜单和排序手柄沿用原有交互。
 - 没有图标的文档、普通文件夹和文件夹笔记分别显示 📄、📁 和 📑。日期图标展示记录的日号；图标也支持联想 Lucide 图标、中文两字缩写、`[[assets/siyuan-icons/…]]` 图片与思源日历特殊值。`_思源原档` 和 `assets` 内不提供图标编辑。
 
 ## 操作和限制
 
 - 文件名与文件夹重命名、创建、删除、属性变化会在下一帧刷新图标；文件夹重命名或删除时同步迁移/移除本插件 `data.json` 里的文件夹图标路径。搜索、拖拽排序和文件夹展开沿用 Obsidian、Folder notes 与 Quiet Tree 的原生逻辑。
 - 在文件列表中按住 Quiet Tree 右侧六点手柄拖动排序；搜索时暂停排序，`assets` 和 `_思源原档` 内不排序。跨文件夹拖动会移动真实文件。父笔记和文件夹在磁盘上仍是两项。
-- 点击左侧图标，选择或粘贴一个 Emoji 并保存。手机端可在页面标题的 Pretty Properties 图标上点击打开同一个选择器。
+- 点击左侧图标，选择或粘贴一个 Emoji 并保存。桌面和手机也可点击当前笔记标题上方的 Emoji，打开同一个选择器。
 
 ## Emoji 选择器
 
@@ -54,14 +98,18 @@ PYTHONPATH=src python3 -m siyuan_to_obsidian.tree \
 
 ## 文件树刷新
 
-普通编辑只刷新已挂载的图标；文件夹笔记关联、文件创建/删除/重命名和 Folder notes 提供的关联变化在文件列表下一次刷新时重绘。`window` 捕获的图标点击监听、文档 `keydown` 监听和文件列表 MutationObserver 在卸载时全部清理。
+只刷新已挂载的文件列表。文件变化、文件夹行的 `has-folder-note` 标记变化及窗口的 `folder-notes-plugin` 状态变化会合并到下一帧处理。切换窗口或卸载时清理失效窗口上的点击和键盘监听、图标弹窗及观察器。
 
 在仓库根目录运行 `node --test plugins/siyuan-tree/main.test.cjs` 检查图标来源、Folder notes API 回退、刷新合并与卸载清理。
 
-## 手机标题 Emoji
+## 桌面和手机标题 Emoji
 
-从 1.3.2 起，手机上轻点当前 Markdown 笔记的标题 Emoji，可在阅读视图和实时预览中打开与文件树共用的「更换文档图标」面板。初次打开不弹出键盘，点搜索框可输入中英文关键词。选中或随机只更新预览，点「保存」写入当前笔记的 `icon`。如果图标已被其他操作修改，保存会提示重新打开。取消不会写入。
+手机从 1.3.2 起、桌面从 2.0.1 起，单击当前 Markdown 笔记标题上方的 Emoji，可在阅读视图和实时预览中打开与文件树共用的「更换文档图标」面板。桌面会聚焦搜索框，手机点搜索框才会弹出键盘。选中或随机只更新预览，点「保存」写入当前笔记的 `icon`。如果图标已被其他操作修改，保存会提示重新打开。取消不会写入。
 
-此入口适配 Pretty Properties 2.3.8 的标题节点和 `icon` 属性，需启用其图标功能。仅响应与笔记属性一致的单个 Emoji。嵌入、日历、图片图标、原档、非活动笔记及桌面沿用各自行为。缺少可用标题节点时可从文件树操作。完整搜索和分类由 Chinese Emoji Picker 1.0.0 提供。若要单独关闭标题入口，停用思源文档树，在本机插件的 `data.json` 保留已有字段并加入 `"titleEmoji": false`，再启用插件。删除该字段即可恢复。
+此入口适配 Pretty Properties 2.3.8 的标题节点和 `icon` 属性，需启用其图标功能。仅响应与笔记属性一致的单个 Emoji。嵌入、日历、图片图标、原档、非活动笔记和带修饰键的点击沿用各自行为。缺少可用标题节点时可从文件树操作。完整搜索和分类由 Chinese Emoji Picker 1.0.0 提供。若要单独关闭标题入口，停用思源文档树，在本机插件的 `data.json` 保留已有字段并加入 `"titleEmoji": false`，再启用插件。删除该字段即可恢复。
 
 Android 实测使用 1.3.2。2.0.0 保留标题入口，文件夹行为见上文。手机验收及回退文件在工作区的 `ObsidianSync/checks/mobile-layout/cover-20261219/`。
+
+### 与 Iconic 共存
+
+`titleEmojiApi` 版本 1 暴露 `open(event: MouseEvent): boolean`。早于工作区捕获点击的插件可传入原始事件。仅匹配当前笔记标题中与属性相符的单个 Emoji。已处理时返回真，其他情况调用方可使用自己的选择器。卸载或关闭标题功能后不提供此接口。

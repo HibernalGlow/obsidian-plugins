@@ -11,48 +11,46 @@ function fixture() {
     observe() {}
     disconnect() { observers.delete(this); }
   }
-  const { summaryFields, watchProperties } = new Function(
+  const { cardLayout, watchProperties } = new Function(
     "module", "require", "ResizeObserver", "MutationObserver", "getComputedStyle",
-    source + "\nreturn {summaryFields, watchProperties};"
+    source + "\nreturn {cardLayout, watchProperties};"
   )(mod, () => ({ Plugin: class {} }), Observer, Observer, () => ({ marginBottom: "0px" }));
   const properties = [
-    ["title", "Test"], ["banner", "cover.jpg"], ["类型", "[[课程|选课]]"],
+    ["title", "Test"], ["banner", "cover.jpg"], ["类型", ["选课"]],
     ["累计", 21], ["因素", ["学业"]], ["created", "2025-02-24T00:01"],
     ["updated", "2026-08-22 12:00"], ["hidden", "private"]
   ].map(([key, value]) => ({ key, value }));
   const propertyListEl = { children: properties.map(({key}) =>
     ({dataset:{propertyKey:key}, offsetHeight:key === "hidden" ? 0 : 40})) };
-  return { summaryFields, watchProperties, observers, editor: {properties, propertyListEl} };
+  return { cardLayout, watchProperties, observers, editor: {properties, propertyListEl} };
 }
 
-test("summary keeps visible values and dates, excluding duplicate title, artwork and hidden rows", () => {
-  const {summaryFields, editor} = fixture();
-  assert.deepEqual(summaryFields(editor), {
-    fields: [{name:"类型", text:"选课"}, {name:"累计", text:"21"}, {name:"因素", text:"学业"}],
-    dates: [{name:"创建", text:"2025-02-24"}, {name:"更新", text:"2026-08-22"}]
-  });
-  editor.properties[2].value = false;
+test("layout reuses native rows and preserves long and multi-value fields", () => {
+  const {cardLayout, editor} = fixture();
+  const rows = editor.propertyListEl.children;
+  const cards = cardLayout(editor);
+  assert.deepEqual(cards.map(([row, kind]) => [row.dataset.propertyKey, kind]), [
+    ["类型", "short"], ["累计", "short"], ["因素", "short"], ["created", "date"], ["updated", "date"]
+  ]);
+  assert.equal(cards[0][0], rows[2]);
+  editor.properties[2].value = ["选课", "课程"];
   editor.properties[3].value = 0;
-  assert.deepEqual(summaryFields(editor).fields.map(f => f.text), ["否", "0", "学业"]);
+  editor.properties[4].value = "[[课程|选课]]";
+  assert.deepEqual(cardLayout(editor).map(([, kind]) => kind), ["wide", "short", "wide", "date", "date"]);
+  editor.properties[3].value = false;
+  assert.equal(cardLayout(editor)[1][1], "short");
+  for (const row of rows.slice(2)) row.offsetHeight = 0;
+  assert.deepEqual(cardLayout(editor), []);
 });
 
-function element(textContent = "") {
+function element() {
   const attributes = new Map();
   return {
-    children: [], textContent, offsetHeight: 36, clientWidth: 285,
-    style: {setProperty(key, value) { this[key] = value; }},
-    getAttribute: key => attributes.get(key) ?? null,
+    offsetHeight: 36,
     setAttribute: (key, val) => attributes.set(key, val),
-    removeAttribute: key => attributes.delete(key),
     addEventListener(type, fn) { this[type] = fn; },
     removeEventListener(type) { delete this[type]; },
-    replaceChildren() { this.children.length = 0; },
-    createSpan({text}) {
-      const child = element(text);
-      child.remove = () => this.children.splice(this.children.indexOf(child), 1);
-      this.children.push(child);
-      return child;
-    }
+    remove() { this.removed = true; }
   };
 }
 
@@ -67,25 +65,33 @@ test("short panes keep three fields visible, allow editing and restore the nativ
       active ? classes.add(key) : classes.delete(key), remove: (...keys) => keys.forEach(k => classes.delete(k))},
     ownerDocument:{defaultView:win}, closest:() => scroller
   };
-  const heading = editor.headingEl = element();
-  editor.contentEl = {getBoundingClientRect:() => ({top:350}), scrollHeight:750, matches:() => false};
+  const action = element();
+  editor.containerEl.createEl = () => action;
+  editor.headingEl = {offsetHeight:28, after:node => assert.equal(node, action)};
+  let focused = false;
+  editor.contentEl = {...element(), getBoundingClientRect:() => ({top:350}), scrollHeight:750, matches:() => focused};
   const view = {file:{}, metadataEditor:editor, contentEl:scroller};
   const watcher = watchProperties(view);
   const refresh = () => { watcher.schedule(); step(); };
   refresh();
-  const [action, summary] = heading.children;
+  const rows = editor.propertyListEl.children;
   assert.equal(action.textContent, "展开全部");
-  assert.equal(summary.children[0].style["--neo-columns"], 3);
-  assert.equal(summary.children[0].children.length, 3);
-  const click = () => heading.click({type:"click", preventDefault(){}, stopImmediatePropagation(){}});
-  click();
+  assert.equal(rows.filter(row => row.dataset.neoCard === "short").length, 3);
+  assert.equal(rows[0].dataset.neoCard, undefined);
+  action.click();
   refresh();
   assert.equal(action.textContent, "精简显示");
   assert.equal(classes.has("neo-properties-compact"), false);
-  click();
+  assert.ok(rows.every(row => !row.dataset.neoCard));
+  action.click();
   assert.ok(classes.has("neo-properties-compact"));
+  focused = true;
   scroller.clientHeight = 1650;
   refresh();
+  assert.ok(classes.has("neo-properties-compact"));
+  focused = false;
+  editor.contentEl.focusout();
+  step();
   assert.equal(classes.size, 0);
   scroller.clientHeight = 820;
   classes.add("is-collapsed");
@@ -95,9 +101,13 @@ test("short panes keep three fields visible, allow editing and restore the nativ
   view.canShowProperties = () => false;
   refresh();
   assert.equal(classes.size, 0);
+  view.canShowProperties = () => true;
+  refresh();
   watcher.dispose();
   assert.equal(observers.size, 0);
-  assert.equal(heading.children.length, 0);
-  assert.equal(heading.getAttribute("role"), null);
-  assert.equal(heading.click, undefined);
+  assert.equal(action.removed, true);
+  assert.equal(action.click, undefined);
+  assert.equal(editor.contentEl.focusout, undefined);
+  assert.equal(classes.size, 0);
+  assert.ok(rows.every(row => !row.dataset.neoCard));
 });

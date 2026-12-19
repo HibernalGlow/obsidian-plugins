@@ -1,0 +1,10 @@
+{
+  "id": "confirm-move",
+  "name": "Confirm Move",
+  "version": "1.0.0",
+  "minAppVersion": "1.15.1",
+  "description": "Ask for confirmation with full source and destination paths before moving files or folders to another folder.",
+  "author": "HibernalGlow",
+  "isDesktopOnly": true,
+  "authorUrl": "https://github.com/HibernalGlow"
+}

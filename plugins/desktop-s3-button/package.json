@@ -1,0 +1,9 @@
+{
+  "name": "@obsidian-plugins/desktop-s3-button",
+  "version": "1.0.0",
+  "private": true,
+  "obsidianPlugin": {
+    "id": "desktop-s3-button",
+    "assets": ["manifest.json", "main.js", "styles.css"]
+  }
+}
