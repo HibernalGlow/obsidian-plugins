@@ -7,6 +7,8 @@ const {
   PluginSettingTab,
   Setting,
   Modal,
+  Menu,
+  MarkdownView,
   TFile,
   normalizePath,
 } = require("obsidian");
@@ -16,6 +18,8 @@ const DEFAULT_SETTINGS = {
   openStubAfterAdd: false,
   openBaseAfterAdd: false,
   confirmTitleBeforeCreate: false,
+  integrateDraggerMenu: true,
+  includeEditorMenuSubmenu: true,
   recentBases: [],
 };
 
@@ -118,7 +122,6 @@ function parseBaseMetadata(file, content, stubSuffix) {
     filterFolder = folderMatch[1].replace(/^\/+|\/+$/g, "");
   }
 
-  // Extract top-level simple equality filters (before `views:`)
   const extraProps = {};
   const viewsIdx = content.search(/^views\s*:/m);
   const headerPart = viewsIdx >= 0 ? content.slice(0, viewsIdx) : content;
@@ -185,73 +188,49 @@ function isInFencedCodeBlock(editor, lineNum) {
   return { inFence: true, start: fenceStart, end };
 }
 
-function ensureBlockIdOnEditor(editor) {
+function resolveTargetLine(editor, explicitLine) {
   const totalLines = editor.lineCount();
-  let lineNum = editor.getCursor("from").line;
+  let lineNum =
+    typeof explicitLine === "number" && explicitLine >= 0 && explicitLine < totalLines
+      ? explicitLine
+      : editor.getCursor("from").line;
   let lineText = editor.getLine(lineNum);
-
   if (!lineText.trim() && lineNum > 0 && editor.getLine(lineNum - 1).trim()) {
     lineNum -= 1;
     lineText = editor.getLine(lineNum);
   }
-  if (!lineText.trim()) {
-    return null;
-  }
+  if (!lineText.trim()) return null;
+  return { lineNum, lineText };
+}
 
-  // Case 1: Fenced code block -> standalone ^id after closing fence
+function getBlockRange(editor, explicitLine) {
+  const resolved = resolveTargetLine(editor, explicitLine);
+  if (!resolved) return null;
+  const { lineNum, lineText } = resolved;
+  const totalLines = editor.lineCount();
+
   const fence = isInFencedCodeBlock(editor, lineNum);
   if (fence.inFence) {
-    const existing = findStandaloneBlockIdAfter(editor, fence.end);
-    const blockId = existing || generateSiYuanStyleId();
-    if (!existing) {
-      insertStandaloneBlockIdAfter(editor, fence.end, blockId);
-    }
-    const snippet = editor.getLine(fence.start + 1) || editor.getLine(fence.start);
-    return { blockId, sampleText: snippet };
+    return { start: fence.start, end: fence.end, kind: "fence", sampleText: editor.getLine(fence.start + 1) || lineText };
   }
 
-  // Case 2: Table row -> standalone ^id after table
   if (/^\s*\|/.test(lineText)) {
+    let start = lineNum;
     let end = lineNum;
-    while (end + 1 < totalLines && /^\s*\|/.test(editor.getLine(end + 1))) {
-      end += 1;
-    }
-    const existing = findStandaloneBlockIdAfter(editor, end);
-    const blockId = existing || generateSiYuanStyleId();
-    if (!existing) {
-      insertStandaloneBlockIdAfter(editor, end, blockId);
-    }
-    return { blockId, sampleText: lineText };
+    while (start > 0 && /^\s*\|/.test(editor.getLine(start - 1))) start -= 1;
+    while (end + 1 < totalLines && /^\s*\|/.test(editor.getLine(end + 1))) end += 1;
+    return { start, end, kind: "table", sampleText: editor.getLine(start) };
   }
 
-  // Case 3: Blockquote / Callout -> standalone ^id after quote block
   if (/^\s*>/.test(lineText)) {
+    let start = lineNum;
     let end = lineNum;
-    while (end + 1 < totalLines && /^\s*>/.test(editor.getLine(end + 1))) {
-      end += 1;
-    }
-    const existing = findStandaloneBlockIdAfter(editor, end);
-    const blockId = existing || generateSiYuanStyleId();
-    if (!existing) {
-      insertStandaloneBlockIdAfter(editor, end, blockId);
-    }
-    return { blockId, sampleText: lineText };
+    while (start > 0 && /^\s*>/.test(editor.getLine(start - 1))) start -= 1;
+    while (end + 1 < totalLines && /^\s*>/.test(editor.getLine(end + 1))) end += 1;
+    return { start, end, kind: "quote", sampleText: editor.getLine(start) };
   }
 
-  // Case 4: Standard paragraph, heading, or list item -> inline ^id at line end
-  const inlineMatch = lineText.match(BLOCK_ID_SUFFIX_RE);
-  if (inlineMatch) {
-    return { blockId: inlineMatch[1], sampleText: lineText };
-  }
-
-  const standaloneExisting = findStandaloneBlockIdAfter(editor, lineNum);
-  if (standaloneExisting) {
-    return { blockId: standaloneExisting, sampleText: lineText };
-  }
-
-  const blockId = generateSiYuanStyleId();
-  editor.setLine(lineNum, `${lineText.replace(/\s+$/, "")} ^${blockId}`);
-  return { blockId, sampleText: lineText };
+  return { start: lineNum, end: lineNum, kind: "inline", sampleText: lineText };
 }
 
 function findStandaloneBlockIdAfter(editor, endLine) {
@@ -273,6 +252,49 @@ function insertStandaloneBlockIdAfter(editor, endLine, blockId) {
   const nextLine = endLine + 1 < total ? editor.getLine(endLine + 1) : null;
   const suffix = nextLine !== null && nextLine.trim() === "" ? `\n\n^${blockId}` : `\n\n^${blockId}\n`;
   editor.replaceRange(suffix, { line: endLine, ch: lineText.length });
+}
+
+function ensureBlockIdOnEditor(editor, explicitLine) {
+  const range = getBlockRange(editor, explicitLine);
+  if (!range) return null;
+
+  if (range.kind === "fence" || range.kind === "table" || range.kind === "quote") {
+    const existing = findStandaloneBlockIdAfter(editor, range.end);
+    const blockId = existing || generateSiYuanStyleId();
+    if (!existing) {
+      insertStandaloneBlockIdAfter(editor, range.end, blockId);
+    }
+    return { blockId, sampleText: range.sampleText };
+  }
+
+  const lineText = editor.getLine(range.start);
+  const inlineMatch = lineText.match(BLOCK_ID_SUFFIX_RE);
+  if (inlineMatch) {
+    return { blockId: inlineMatch[1], sampleText: lineText };
+  }
+
+  const standaloneExisting = findStandaloneBlockIdAfter(editor, range.start);
+  if (standaloneExisting) {
+    return { blockId: standaloneExisting, sampleText: lineText };
+  }
+
+  const blockId = generateSiYuanStyleId();
+  editor.setLine(range.start, `${lineText.replace(/\s+$/, "")} ^${blockId}`);
+  return { blockId, sampleText: lineText };
+}
+
+function resolveLineFromCoords(view, position) {
+  try {
+    const cm = view && view.editor && view.editor.cm;
+    if (!cm || !position || typeof position.y !== "number") return null;
+    const rect = cm.contentDOM.getBoundingClientRect();
+    const probeX = Math.max(rect.left + 16, Math.min(rect.right - 16, (position.x || rect.left) + 36));
+    const pos = cm.posAtCoords({ x: probeX, y: position.y });
+    if (pos == null) return null;
+    return cm.state.doc.lineAt(pos).number - 1;
+  } catch (_) {
+    return null;
+  }
 }
 
 class BasePickerModal extends FuzzySuggestModal {
@@ -379,6 +401,30 @@ class BlockToBaseSettingTab extends PluginSettingTab {
     containerEl.empty();
 
     new Setting(containerEl)
+      .setName("整合到 Dragger 块菜单")
+      .setDesc("点击 Dragger 左侧块手柄弹出块菜单时，自动追加「添加到数据库…」「复制块嵌入」「折叠/展开」「提取为新笔记」等常用块操作。")
+      .addToggle((toggle) =>
+        toggle
+          .setValue(this.plugin.settings.integrateDraggerMenu)
+          .onChange(async (value) => {
+            this.plugin.settings.integrateDraggerMenu = value;
+            await this.plugin.saveSettings();
+          })
+      );
+
+    new Setting(containerEl)
+      .setName("在块菜单中聚合其他插件右键菜单")
+      .setDesc("在 Dragger 块菜单底部增加「更多右键菜单 ▸」子菜单，自动收纳 Copy Link、Editing Toolbar、Easy Typing 等插件注册的编辑器右键项。")
+      .addToggle((toggle) =>
+        toggle
+          .setValue(this.plugin.settings.includeEditorMenuSubmenu)
+          .onChange(async (value) => {
+            this.plugin.settings.includeEditorMenuSubmenu = value;
+            await this.plugin.saveSettings();
+          })
+      );
+
+    new Setting(containerEl)
       .setName("明细存根目录后缀")
       .setDesc("当目标 .base 未指定文件夹过滤时，默认在其同级创建「<库名><后缀>」目录存放块存根笔记。")
       .addText((text) =>
@@ -432,8 +478,11 @@ class BlockToBaseSettingTab extends PluginSettingTab {
 class BlockToBasePlugin extends Plugin {
   async onload() {
     await this.loadSettings();
+    this._suppressSelfEditorMenu = false;
+    this._origShowAtPosition = null;
 
     this.addSettingTab(new BlockToBaseSettingTab(this.app, this));
+    this.installDraggerMenuHook();
 
     this.addCommand({
       id: "add-current-block-to-base",
@@ -447,8 +496,18 @@ class BlockToBasePlugin extends Plugin {
       },
     });
 
+    this.addCommand({
+      id: "copy-current-block-embed",
+      name: "复制当前块嵌入 (![[文档#^块ID]])",
+      editorCallback: (editor, view) => {
+        if (!view || !view.file) return;
+        this.copyBlockEmbed(editor, view.file);
+      },
+    });
+
     this.registerEvent(
       this.app.workspace.on("editor-menu", (menu, editor, view) => {
+        if (this._suppressSelfEditorMenu) return;
         if (!view || !view.file) return;
         menu.addItem((item) => {
           item
@@ -474,6 +533,172 @@ class BlockToBasePlugin extends Plugin {
         });
       })
     );
+  }
+
+  onunload() {
+    if (this._origShowAtPosition && Menu.prototype.showAtPosition === this._patchedShowAtPosition) {
+      Menu.prototype.showAtPosition = this._origShowAtPosition;
+    }
+    this._origShowAtPosition = null;
+    this._patchedShowAtPosition = null;
+  }
+
+  installDraggerMenuHook() {
+    const plugin = this;
+    const orig = Menu.prototype.showAtPosition;
+    if (typeof orig !== "function") return;
+
+    this._origShowAtPosition = orig;
+    this._patchedShowAtPosition = function (position, doc) {
+      try {
+        if (
+          plugin.settings.integrateDraggerMenu &&
+          !this._blockToBaseEnhanced &&
+          this.dom &&
+          this.dom.querySelector(".d-block-type-submenu-title-label")
+        ) {
+          this._blockToBaseEnhanced = true;
+          plugin.enhanceDraggerBlockMenu(this, position);
+        }
+      } catch (err) {
+        console.warn("[block-to-base] failed enhancing Dragger menu:", err);
+      }
+      return orig.call(this, position, doc);
+    };
+
+    Menu.prototype.showAtPosition = this._patchedShowAtPosition;
+  }
+
+  enhanceDraggerBlockMenu(menu, position) {
+    const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+    if (!view || !view.file || !view.editor) return;
+
+    const editor = view.editor;
+    const targetLine = resolveLineFromCoords(view, position);
+
+    menu.addSeparator();
+
+    menu.addItem((item) => {
+      item
+        .setTitle("添加到数据库…")
+        .setIcon("database")
+        .onClick(() => {
+          this.promptAndAddBlock(editor, view.file, targetLine);
+        });
+    });
+
+    menu.addItem((item) => {
+      item
+        .setTitle("复制块嵌入")
+        .setIcon("file-symlink")
+        .onClick(() => {
+          this.copyBlockEmbed(editor, view.file, targetLine);
+        });
+    });
+
+    menu.addItem((item) => {
+      item
+        .setTitle("折叠 / 展开")
+        .setIcon("fold-vertical")
+        .onClick(() => {
+          if (typeof targetLine === "number") {
+            editor.setCursor({ line: targetLine, ch: 0 });
+          }
+          this.app.commands.executeCommandById("editor:toggle-fold");
+        });
+    });
+
+    menu.addItem((item) => {
+      item
+        .setTitle("提取为新笔记")
+        .setIcon("file-plus")
+        .onClick(() => {
+          this.extractBlockToNewNote(editor, view.file, targetLine);
+        });
+    });
+
+    if (this.settings.includeEditorMenuSubmenu) {
+      menu.addItem((item) => {
+        item.setTitle("更多右键菜单").setIcon("ellipsis");
+        if (typeof item.setSubmenu === "function") {
+          const subMenu = item.setSubmenu();
+          if (typeof targetLine === "number") {
+            try {
+              const lineLen = editor.getLine(targetLine).length;
+              const cur = editor.getCursor("from");
+              if (cur.line !== targetLine && !editor.somethingSelected()) {
+                editor.setCursor({ line: targetLine, ch: Math.min(cur.ch, lineLen) });
+              }
+            } catch (_) {}
+          }
+          this._suppressSelfEditorMenu = true;
+          try {
+            this.app.workspace.trigger("editor-menu", subMenu, editor, view);
+          } finally {
+            this._suppressSelfEditorMenu = false;
+          }
+          if (!subMenu.items || subMenu.items.length === 0) {
+            subMenu.addItem((empty) => empty.setTitle("无其他插件右键项").setDisabled(true));
+          }
+        }
+      });
+    }
+  }
+
+  async copyBlockEmbed(editor, sourceFile, explicitLine) {
+    const blockInfo = ensureBlockIdOnEditor(editor, explicitLine);
+    if (!blockInfo) {
+      new Notice("当前行为空，无法生成块嵌入。");
+      return;
+    }
+    const sourceTarget = sourceFile.path.replace(/\.md$/i, "");
+    const embed = `![[${sourceTarget}#^${blockInfo.blockId}]]`;
+    try {
+      await navigator.clipboard.writeText(embed);
+      new Notice(`已复制块嵌入：${embed}`);
+    } catch (err) {
+      console.error("[block-to-base] clipboard write failed:", err);
+      new Notice("复制到剪贴板失败。");
+    }
+  }
+
+  async extractBlockToNewNote(editor, sourceFile, explicitLine) {
+    const range = getBlockRange(editor, explicitLine);
+    if (!range) {
+      new Notice("当前行为空，无法提取。");
+      return;
+    }
+
+    const lines = [];
+    for (let i = range.start; i <= range.end; i++) {
+      lines.push(editor.getLine(i));
+    }
+    const rawContent = lines.join("\n").trimEnd();
+    const title = cleanTitleFromMarkdown(range.sampleText, generateSiYuanStyleId());
+
+    const parentDir = sourceFile.parent && sourceFile.parent.path !== "/" ? sourceFile.parent.path : "";
+    let targetPath = parentDir ? normalizePath(`${parentDir}/${title}.md`) : normalizePath(`${title}.md`);
+    if (this.app.vault.getAbstractFileByPath(targetPath)) {
+      const suffix = generateSiYuanStyleId().slice(-7);
+      targetPath = parentDir
+        ? normalizePath(`${parentDir}/${title}-${suffix}.md`)
+        : normalizePath(`${title}-${suffix}.md`);
+    }
+
+    try {
+      const created = await this.app.vault.create(targetPath, `${rawContent}\n`);
+      const linkTarget = created.path.replace(/\.md$/i, "");
+      const endLineLen = editor.getLine(range.end).length;
+      editor.replaceRange(
+        `![[${linkTarget}]]`,
+        { line: range.start, ch: 0 },
+        { line: range.end, ch: endLineLen }
+      );
+      new Notice(`已提取为新笔记「${created.basename}」`);
+    } catch (err) {
+      console.error("[block-to-base] extract failed:", err);
+      new Notice(`提取失败：${err.message || err}`);
+    }
   }
 
   async loadSettings() {
@@ -504,7 +729,7 @@ class BlockToBasePlugin extends Plugin {
     return parsed;
   }
 
-  async promptAndAddBlock(editor, sourceFile) {
+  async promptAndAddBlock(editor, sourceFile, explicitLine) {
     const bases = await this.collectBases();
     if (bases.length === 0) {
       new Notice("当前库中未找到任何 .base 数据库文件。");
@@ -512,23 +737,19 @@ class BlockToBasePlugin extends Plugin {
     }
 
     const selectionText = editor.getSelection();
-    let lineNum = editor.getCursor("from").line;
-    let lineText = editor.getLine(lineNum);
-    if (!lineText.trim() && lineNum > 0 && editor.getLine(lineNum - 1).trim()) {
-      lineText = editor.getLine(lineNum - 1);
-    }
-    if (!lineText.trim()) {
+    const resolved = resolveTargetLine(editor, explicitLine);
+    if (!resolved) {
       new Notice("光标所在行为空，请先将光标移到有效段落或选中文本。");
       return;
     }
 
     const defaultTitle = cleanTitleFromMarkdown(
-      selectionText && selectionText.trim() ? selectionText : lineText,
+      selectionText && selectionText.trim() ? selectionText : resolved.lineText,
       "未命名块"
     );
 
     const commit = async (baseMeta, title) => {
-      const blockInfo = ensureBlockIdOnEditor(editor);
+      const blockInfo = ensureBlockIdOnEditor(editor, resolved.lineNum);
       if (!blockInfo) {
         new Notice("无法为当前行生成块锚点。");
         return;
