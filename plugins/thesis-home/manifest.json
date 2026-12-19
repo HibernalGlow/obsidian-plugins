@@ -1,0 +1,9 @@
+{
+  "id": "thesis-home",
+  "name": "论文首页",
+  "version": "1.0.0",
+  "minAppVersion": "1.8.7",
+  "description": "为 Project/Thesis/论文首页 的 Bento Grid 卡片提供任务、预计开题日期、响应式排版和插画。",
+  "author": "Local",
+  "isDesktopOnly": false
+}

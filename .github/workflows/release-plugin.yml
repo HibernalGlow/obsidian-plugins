@@ -1,0 +1,60 @@
+name: Release Single Plugin
+
+on:
+  push:
+    tags:
+      - "*@v*"
+  workflow_dispatch:
+    inputs:
+      plugin_id:
+        description: "Plugin directory name under plugins/ (e.g. siyuan-tree)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Resolve plugin ID and tag
+        id: meta
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            PLUGIN_ID="${{ inputs.plugin_id }}"
+            VERSION=$(node -p "require('./plugins/${PLUGIN_ID}/manifest.json').version")
+            TAG="${PLUGIN_ID}@v${VERSION}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+            PLUGIN_ID="${TAG%%@v*}"
+            VERSION="${TAG#*@v}"
+            MANIFEST_VERSION=$(node -p "require('./plugins/${PLUGIN_ID}/manifest.json').version")
+            if [ "$VERSION" != "$MANIFEST_VERSION" ]; then
+              echo "Tag version ($VERSION) does not match manifest.json ($MANIFEST_VERSION)"
+              exit 1
+            fi
+          fi
+          echo "plugin_id=${PLUGIN_ID}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Validate and package plugin
+        run: |
+          node scripts/validate-plugins.mjs "${{ steps.meta.outputs.plugin_id }}"
+          node scripts/package-plugin.mjs "${{ steps.meta.outputs.plugin_id }}"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${{ steps.meta.outputs.tag }}" \
+            dist/${{ steps.meta.outputs.plugin_id }}/* \
+            --title "${{ steps.meta.outputs.plugin_id }} v${{ steps.meta.outputs.version }}" \
+            --notes "Independent release for \`${{ steps.meta.outputs.plugin_id }}\` v${{ steps.meta.outputs.version }}." \
+            --verify-tag || true

@@ -1,0 +1,10 @@
+{
+  "name": "@obsidian-plugins/thesis-home",
+  "version": "1.0.0",
+  "private": true,
+  "description": "为 Project/Thesis/论文首页 的 Bento Grid 卡片提供任务、预计开题日期、响应式排版和插画。",
+  "obsidianPlugin": {
+    "id": "thesis-home",
+    "assets": ["manifest.json", "main.js", "styles.css", "lake.webp"]
+  }
+}

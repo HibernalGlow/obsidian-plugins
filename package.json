@@ -1,0 +1,12 @@
+{
+  "name": "obsidian-plugins-monorepo",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Personal Obsidian plugins monorepo with independent per-plugin versioning, validation, vault deployment, and release packaging.",
+  "packageManager": "pnpm@10.0.0",
+  "scripts": {
+    "validate": "node scripts/validate-plugins.mjs",
+    "deploy:vault": "node scripts/deploy-to-vault.mjs",
+    "package": "node scripts/package-plugin.mjs"
+  }
+}

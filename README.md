@@ -1,0 +1,50 @@
+# obsidian-plugins
+
+个人自研 Obsidian 插件 Monorepo：统一源码维护与校验，各插件保留独立版本号、独立产物与独立发布能力。
+
+## 仓库结构
+
+```text
+obsidian-plugins/
+├── plugins/                  # 独立 Obsidian 插件（每个目录即一个独立插件）
+│   ├── neo-fusion/           # 核心斜杠菜单多列布局标记与方向键导航
+│   ├── pretty-bases-groups/  # Pretty Properties 配色接入 Bases 分组标题
+│   ├── siyuan-tree/          # 思源文档树（合并同名父笔记与文件夹、Emoji 图标）
+│   └── thesis-home/          # 论文首页 Bento Grid 卡片（个人 Vault 专属）
+├── packages/                 # 预留给多插件共享工具与 UI 封装
+├── docs/
+│   ├── architecture/         # Monorepo 与发布架构说明
+│   └── plugin-registry.md    # 插件清单、版本与发布策略
+├── scripts/
+│   ├── validate-plugins.mjs  # 校验 manifest / package / versions 一致性与 JS 语法
+│   ├── deploy-to-vault.mjs   # 同步插件产物到本地 Obsidian Vault（保留 data.json）
+│   └── package-plugin.mjs    # 打包单插件发布资产到 dist/<plugin-id>/
+└── .github/workflows/
+    ├── ci.yml                # Push / PR 自动校验全部插件
+    └── release-plugin.yml    # 按 <plugin-id>@v<version> Tag 或手动触发独立发布
+```
+
+## 常用命令
+
+```bash
+# 校验全部插件（manifest / package / versions 一致性 + JS 语法检查）
+pnpm validate
+
+# 将全部插件部署到默认本地 Vault（保留各插件现有 data.json）
+pnpm deploy:vault
+
+# 仅部署单个插件
+pnpm deploy:vault -- siyuan-tree
+
+# 部署到自定义 Vault 路径
+pnpm deploy:vault -- siyuan-tree --vault /path/to/vault
+
+# 打包指定插件的独立发布产物到 dist/<plugin-id>/
+pnpm package -- siyuan-tree
+```
+
+## 发布规范
+
+- 每个插件在 `plugins/<id>/` 内独立维护 `manifest.json`、`package.json`、`versions.json`。
+- 打 Tag 格式为 `<plugin-id>@v<version>`（例如 `siyuan-tree@v1.3.0`），`.github/workflows/release-plugin.yml` 会仅校验并打包该插件并创建独立 GitHub Release。
+- 若某个通用插件后续计划上架 Obsidian 社区插件市场，只需为该插件建立独立发布仓库（如 `obsidian-siyuan-tree`），并在 `release-plugin.yml` 中启用同步步骤即可，无需拆分本 Monorepo。

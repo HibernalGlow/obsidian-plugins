@@ -1,0 +1,9 @@
+{
+  "id": "neo-fusion",
+  "name": "Neo Fusion",
+  "version": "1.1.0",
+  "minAppVersion": "1.14.0",
+  "description": "仅为核心斜杠菜单提供多列布局标记和方向键导航。",
+  "author": "Local",
+  "isDesktopOnly": false
+}

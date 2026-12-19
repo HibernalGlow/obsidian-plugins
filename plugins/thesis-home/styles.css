@@ -1,0 +1,164 @@
+/* Only the dashboard opts in. The command switches back to Bento's absolute positioning. */
+.workspace-leaf-content:not(.th-native) .nbu-thesis-home:has(.th-ready) {
+  --file-line-width:1080px;
+  --file-margins:22px 32px 40px;
+  --th-ink:#263f3d; --th-soft:#687e78; --th-sea:#267263;
+  --th-edge:#38584920; --th-card:#fffefa; --th-accent:#e1efe7;
+  --th-warm:#ad562d; --th-sand:#f8ecdd; --th-bg:#f4f5ef;
+  color:var(--th-ink);
+  background:var(--th-bg);
+  & :is(.inline-title,.metadata-container,.bento-toolbar,.resize-handle,.bento-menu-btn,.edit-block-button,.mod-header,.mod-footer,.bento-item-header-div::before) { display:none!important; }
+  & .markdown-preview-sizer {max-width:1080px!important; padding-top:0!important; margin-inline:auto!important;}
+  & .block-language-bento, & .bento-outer-div {margin:0!important;padding:0!important;min-height:0}
+  & .th-ready {container:home / inline-size;}
+  & .th-ready .bento-grid{
+    display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:clamp(10px,1.5cqw,18px);
+    margin:0; height:auto; font: 14px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;
+    letter-spacing:0; color:var(--th-ink);
+  }
+  & .th-ready .bento-item {
+    position:relative;inset:auto; width:auto;height:auto;min-width:0;grid-column:span 4;
+    border:1px solid var(--th-edge);border-radius:21px;background:var(--th-card);overflow:hidden;
+    box-shadow:0 3px 10px #183b2e04,0 1px 2px #183b2e05;padding:clamp(16px,2cqw,24px);margin:0;
+  }
+  & .th-ready .bento-item-header-div {border:none;cursor:auto;}
+  & .th-ready .bento-item-header-div::before {display:none;}
+  & .th-ready .bento-item-header {padding:0;font-weight:620;font-size:17px;line-height:1.3;display:flex;align-items:center;gap:10px;letter-spacing:.035em;}
+  & .th-ready .bento-widget-wrap {padding:0;overflow:visible; border-radius:0;flex:0 1 auto;min-width:0;}
+  & .th-ready .th-body {margin:0;padding:0;line-height:1.45;}
+  & .th-ready :is(.th-symbol,.th-end) {display:inline-flex;align-items:center;justify-content:center;flex:none;color:inherit;}
+  & .th-ready svg.svg-icon {width:17px;height:17px;stroke-width:1.8;vertical-align:middle;flex:none;}
+  & .bento-item-header .th-symbol {width:32px;height:32px;border-radius:10px;background:var(--th-accent);color:var(--th-sea);}
+  & .th-ready .th-body a.internal-link {
+    display:inline-flex;align-items:center;gap:6px; background:none;color:inherit;
+    padding:0;margin:0;cursor:pointer;text-decoration:none!important;box-shadow:none;border:none;
+    opacity:1;font:inherit;line-height:1.4;transition:color .15s,background-color .15s;
+    &:hover {color:var(--th-sea);text-decoration:underline!important;text-underline-offset:4px;}
+    &:focus-visible {outline:2px solid currentColor;outline-offset:2px;}
+    &::before,&::after {display:none;}
+  }
+  & .th-ready [data-id="nbu-cover"] {
+    grid-column:span 8;min-height:228px;border-color:#23433812;padding:23px 3cqw;
+    justify-content:center;color:#183e38;
+    background:linear-gradient(90deg,#f0f0df 1%,#f0f0dff5 29%,#f0f0dfbb 46%,#f0f0df00 67%),var(--th-land) right center/100% 100% no-repeat;
+    & .bento-item-header-div {display:none;}
+    & .th-imprint {display:flex;align-items:center;color:#46675f;font-size:12px;letter-spacing:.09em;gap:9px;font-weight:550;}
+    & .th-body strong {display:block;color:#143f37;font:700 clamp(26px,3.25cqw,36px)/1.32 "Songti SC","STSong",serif;letter-spacing:.02em;margin:16px 0 18px;}
+    & .th-meta {display:flex;align-items:center;gap:16px;font-size:13px;line-height:24px;flex-wrap:wrap;}
+    & .th-meta>span {border-right:1px solid #44665c55;padding-right:16px;}
+    & .th-meta a {color:#245547;font-weight:550;gap:2px;}
+    & .th-meta svg {width:14px;height:14px;}
+  }
+  & .th-ready [data-id="nbu-date"] {
+    background:#174a43;color:#fffbee;padding:22px 2.5cqw;justify-content:center;isolation:isolate;
+    &::before {content:"";position:absolute;inset:0;z-index:-1;background:repeating-radial-gradient(ellipse 84% 105% at 130% 120%,transparent 0 10px,#d0ebce22 10px 11px);mask-image:linear-gradient(115deg,transparent 39%,#000 90%);}
+    & .bento-item-header {font-size:15px;letter-spacing:.12em; color:#dceee2;}
+    & .bento-item-header .th-symbol {width:auto;height:auto;background:none;color:#b5dfc8;}
+    & .th-days {display:flex;align-items:baseline;gap:12px;margin:12px 0 9px;line-height:1;font-size:15px;}
+    & .th-days>span:first-child {font:500 68px/.99 Georgia,serif;letter-spacing:-.045em;color:#fff4d6;}
+    & .th-days>span.th-past:first-child {font:600 30px/2.2 "Songti SC",serif;}
+    & .th-body a {font-size:17px;font-weight:500;letter-spacing:.06em;gap:12px;}
+    & .th-body a:hover {color:#ffebbb;}
+    & .th-hint {font-size:12px;letter-spacing:.03em;color:#c2dcd1;margin-top:6px;}
+  }
+  & .th-ready [data-id="nbu-todo"] {
+    grid-column:span 6;
+    & .th-sub {display:flex;justify-content:space-between;align-items:center;margin:11px 0 5px;color:var(--th-soft);font-size:12px;}
+    & .th-sub a {color:var(--th-sea);gap:2px;}
+    & .th-sub svg {width:13px;height:13px;}
+    & a.th-action {display:grid;grid-template-columns:41px 1fr 70px;gap:10px;min-height:42px;border-bottom:1px solid var(--th-edge);width:100%;}
+    & a.th-action:last-child {border:0;}
+    & .th-when {white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums;color:var(--th-soft);}
+    & .th-now {color:var(--th-sea);font-weight:650;}
+    & .th-early {color:var(--th-warm);}
+    & .th-name {white-space:nowrap;text-overflow:ellipsis;overflow:hidden;min-width:0;}
+    & .th-state {font-size:11px;line-height:21px;border-radius:20px;background:var(--th-sand);color:var(--th-warm);justify-self:end;padding:0 7px;}
+    & .th-doing {background:var(--th-accent);color:var(--th-sea);}
+  }
+  & .th-ready :is([data-id="nbu-papers"],[data-id="nbu-talk"]) {
+    grid-column:span 3;
+    & .th-body {display:grid;gap:6px;margin-top:18px;}
+    & .th-body a {gap:10px;font-size:14px;min-height:40px;display:flex;border-bottom:1px solid var(--th-edge);}
+    & .th-body a:last-child {border:0;}
+    & .th-symbol {color:var(--th-sea);}
+    & .th-end {margin-left:auto;color:var(--th-soft);}
+    & .th-end svg {width:14px;height:14px;}
+  }
+  & .th-ready [data-id="nbu-talk"] {
+    background:linear-gradient(145deg,var(--th-sand),var(--th-card) 129%);
+    & .bento-item-header .th-symbol {background:#cd7d4124;}
+    & .th-body {gap:10px;margin-top:21px;}
+    & .th-body a {background:var(--th-card);border-radius:12px;border:1px solid var(--th-edge);padding:0 12px;min-height:47px;}
+    & .th-symbol {color:var(--th-warm);}
+  }
+  & .th-ready :is([data-id="nbu-research"],[data-id="nbu-library"],[data-id="nbu-school"]) {
+    & .th-body {display:flex;flex-wrap:wrap;align-items:center;column-gap:0;row-gap:8px;margin-top:17px;font-size:13px;}
+    & .th-body a+a {margin-left:.95cqw;padding-left:.95cqw;border-left:1px solid var(--th-edge);}
+    & .bento-item-header {font-size:16px;}
+  }
+  & .th-ready [data-id="nbu-research"] .th-symbol {background:#8ba3d333;color:#5b72a0;}
+  & .th-ready [data-id="nbu-school"] .th-symbol {background:#bd93cf33;color:#9261a1;}
+  @container home (max-width:759px) {
+    & .th-ready [data-id="nbu-todo"] {grid-column:span 12;}
+    & .th-ready :is([data-id="nbu-papers"],[data-id="nbu-talk"]) {grid-column:span 6;}
+    & .th-ready [data-id="nbu-cover"] {min-height:210px;}
+    & .th-ready :is([data-id="nbu-research"],[data-id="nbu-library"],[data-id="nbu-school"]) .th-body {display:grid;gap:12px;}
+    & .th-ready .bento-item .th-body a+a.internal-link {border-left:0;margin-left:0;padding-left:0;}
+    & .th-ready [data-id="nbu-talk"] .th-body a+a.internal-link {padding-left:12px;}
+  }
+  @container home (max-width:640px) {
+    & .th-ready .bento-item[data-id] {grid-column:span 12;padding:19px;}
+    & .th-ready .bento-item[data-id="nbu-cover"] {padding-bottom:104px;}
+    & .th-ready [data-id="nbu-cover"] {
+      padding-bottom:100px; background:linear-gradient(#f0f0df 20%,#f0f0dfd9 45%,transparent 79%),var(--th-land) bottom right/auto 65% no-repeat;
+      & .th-body strong {font-size:clamp(19px,6.7cqw,30px);margin:13px 0;}
+      & .th-meta {gap:9px;font-size:12px;}
+      & .th-meta>span {padding-right:9px;}
+      & .th-imprint {font-size:11px;letter-spacing:0;}
+    }
+    & .th-ready [data-id="nbu-date"] {
+      & .th-days {position:absolute;right:18px;top:23px;gap:6px;}
+      & .th-days>span:first-child {font-size:38px;}
+      & .th-days>span.th-past:first-child {font-size:17px;}
+      & .th-body a {font-size:14px;margin-top:10px;}
+    }
+    & .th-ready [data-id="nbu-todo"] a.th-action {grid-template-columns:36px 1fr;gap:8px;padding:7px 0;}
+    & .th-ready [data-id="nbu-todo"] .th-name {white-space:normal;}
+    & .th-ready [data-id="nbu-todo"] .th-state {display:none;}
+    & .th-ready :is([data-id="nbu-research"],[data-id="nbu-library"],[data-id="nbu-school"]) .th-body {display:flex;gap:16px;}
+  }
+}
+.theme-dark .workspace-leaf-content:not(.th-native) .nbu-thesis-home:has(.th-ready) {
+  --th-card:#202e2b;--th-bg:#172220;--th-ink:#f0f1e4;--th-soft:#b8c6c0;--th-edge:#d8f4df25;
+  --th-accent:#2a4942;--th-sea:#96dbc6;--th-sand:#49382b;--th-warm:#ffc393;
+  & .th-ready [data-id="nbu-research"] .th-symbol {color:#a9c9ff;}
+  & .th-ready [data-id="nbu-school"] .th-symbol {color:#e1b7f5;}
+}
+@media(max-width:750px){.nbu-thesis-home:has(.th-ready){--file-margins:12px!important;}}
+.workspace-leaf-content:not(.th-native) .nbu-thesis-home:has(.th-ready){
+ & .th-ready [data-id="nbu-todo"] .th-name {white-space:normal;line-height:1.45;padding:5px 0;}
+ & .th-ready .bento-item[data-id="nbu-cover"] {
+   background-image:linear-gradient(90deg,#f0f0df 0%,#f0f0dffc 31%,#f0f0dfc9 50%,#f0f0df00 68%),var(--th-land);
+ }
+ & .th-ready [data-id="nbu-date"] .th-days>span:first-child {font-family:"Times New Roman",serif;font-variant-numeric:lining-nums;}
+ @container home (max-width:640px){
+   & .th-ready .bento-item[data-id="nbu-cover"] {background:linear-gradient(#f0f0df 32%,#f0f0dfee 54%,transparent 84%),var(--th-land) bottom right/100% 68% no-repeat;}
+ }
+}
+.workspace-leaf-content.th-native .nbu-thesis-home {--file-line-width:900px;}
+.workspace-leaf-content.th-native .nbu-thesis-home .bento-outer-div {overflow-x:auto;}
+.workspace-leaf-content.th-native .nbu-thesis-home .bento-grid {min-width:840px;}
+.workspace-leaf-content.th-native .nbu-thesis-home .bento-widget-wrap {overflow:auto;}
+.workspace-leaf-content:not(.th-native) .nbu-thesis-home:has(.th-ready) {
+ @container home (min-width:760px) and (max-width:930px){
+   & .th-ready .bento-item {padding:15px;}
+   & .th-ready [data-id="nbu-cover"] {min-height:205px;padding:20px;}
+   & .th-ready [data-id="nbu-date"] {padding:18px;}
+   & .th-ready [data-id="nbu-todo"] a.th-action {grid-template-columns:39px 1fr 67px;gap:7px;min-height:44px;font-size:13px;}
+   & .th-ready [data-id="nbu-todo"] .th-state {padding:0 5px;}
+   & .th-ready :is([data-id="nbu-papers"],[data-id="nbu-talk"]) .th-body a {font-size:13px;gap:6px;}
+   & .th-ready [data-id="nbu-talk"] .th-body a {padding:0 7px;}
+   & .th-ready :is([data-id="nbu-research"],[data-id="nbu-library"],[data-id="nbu-school"]) .th-body {font-size:12px;}
+   & .th-ready [data-id="nbu-cover"] .th-meta {gap:11px;}
+ }
+}

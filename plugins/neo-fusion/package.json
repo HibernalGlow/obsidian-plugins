@@ -1,0 +1,10 @@
+{
+  "name": "@obsidian-plugins/neo-fusion",
+  "version": "1.1.0",
+  "private": true,
+  "description": "仅为核心斜杠菜单提供多列布局标记和方向键导航。",
+  "obsidianPlugin": {
+    "id": "neo-fusion",
+    "assets": ["manifest.json", "main.js"]
+  }
+}

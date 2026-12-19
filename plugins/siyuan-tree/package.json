@@ -1,0 +1,10 @@
+{
+  "name": "@obsidian-plugins/siyuan-tree",
+  "version": "1.3.0",
+  "private": true,
+  "description": "点击文档或文件夹图标更换 Emoji。合并思源同名父笔记和文件夹，点击名称打开笔记，点击箭头展开。",
+  "obsidianPlugin": {
+    "id": "siyuan-tree",
+    "assets": ["manifest.json", "main.js", "styles.css"]
+  }
+}
