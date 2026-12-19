@@ -1,15 +1,49 @@
 # Neo Fusion
 
+Neo Fusion combines three focused workspace refinements for Obsidian:
+
+- A compact property summary when a note pane is too short to show the full properties panel.
+- A multi-column layout and arrow-key grid navigation for the core slash menu.
+- A desktop left-ribbon layout that keeps the vault switcher and settings at the bottom.
+
+This repository is generated from the [obsidian-plugins monorepo](https://github.com/HibernalGlow/obsidian-plugins/tree/main/plugins/neo-fusion). Make changes in the monorepo; the market repository is a one-way mirror refreshed on each release.
+
+## Features
+
+### Responsive property summary
+
+On mobile and desktop, Neo Fusion checks each pane's remaining height. When expanding properties would leave less than about one quarter of the screen for the note (minimum 160, maximum 260 CSS pixels), it shows up to two rows of primary properties plus created/updated dates. Click the summary to expand the native property editor, and use the compact button to return. When there is enough space, the native layout returns automatically. Manually saved native collapsed state, source mode, and sidebar properties are left alone.
+
+### Slash menu navigation
+
+Adds the `.neo-slash` multi-column layout marker to the core slash-command menu and supports arrow-key navigation across the grid. Styling is included in `styles.css`.
+
+### Left ribbon vault controls
+
+On desktop, moves the native vault switcher and settings controls to the bottom of the left ribbon. The vault button shows the first character of the vault name and still opens the native menu. When the ribbon is short, the upper icons scroll independently.
+
+## Compatibility and fallback
+
+Verified on Obsidian 1.15.1 (desktop and mobile layout logic; mobile was not device-tested). The property summary reads internal Markdown view `metadataEditor` nodes and the slash-menu integration reads the core `slash-command` suggest instance; if those interfaces are missing, Neo Fusion skips that feature and preserves native behavior. Disabling the plugin restores native property display, slash menu styling, and ribbon layout. It makes no network requests and has no third-party runtime dependencies. UI labels are currently Chinese.
+
+## Development
+
+Source of truth: https://github.com/HibernalGlow/obsidian-plugins/tree/main/plugins/neo-fusion
+
+```sh
+node --test plugins/neo-fusion/main.test.cjs
+pnpm validate
+pnpm package -- neo-fusion
+pnpm deploy:vault -- neo-fusion
+pnpm market:publish -- neo-fusion
+```
+
+Publishing uses `.github/workflows/publish-market-plugin.yml` on a `<plugin-id>@v<version>` tag. The workflow mirrors the plugin files to the repository in `market.json` and creates a release whose assets are `manifest.json`, `main.js`, and `styles.css`.
+
+## 中文说明
+
 移动端和桌面端按每个窗格的剩余高度切换笔记属性。展开后若留不出约四分之一屏正文（最少 160、最多 260 CSS 像素），就显示最多两行主要属性和创建、更新日期。点击摘要展开原生编辑器，点「精简显示」返回摘要。空间充足时恢复原生布局。手动保存的原生折叠、源码模式和侧栏属性不受影响。
 
-为核心斜杠菜单（`slash-command`）提供多列布局 CSS 标记（`.neo-slash`）与方向键网格导航支持。
+为核心斜杠菜单（`slash-command`）提供多列布局 CSS 标记（`.neo-slash`）与方向键网格导航支持。桌面端将原生仓库切换和设置按钮固定在左侧工具栏底部；仓库按钮仅显示名称的首字符，点击仍打开原生菜单；工具栏空间不足时上方图标可独立滚动。
 
-桌面端将原生仓库切换和设置按钮固定在左侧工具栏底部。仓库按钮仅显示名称的首字符，点击仍打开原生菜单。工具栏空间不足时，上方图标可独立滚动。底部样式随插件的 `styles.css` 部署。
-
-- 插件 ID：`neo-fusion`
-- 最低 Obsidian 版本：`1.14.0`
-- 部署：`pnpm deploy:vault -- neo-fusion`
-
-## 属性摘要的验证与回退
-
-在 Obsidian 1.15.1 上验证。摘要依赖 Markdown 视图内部的 `metadataEditor` 和属性行节点，缺少所需接口时保留原生显示。运行 `node --test plugins/neo-fusion/main.test.cjs` 检查取值、窄窗布局、切换和清理。临时查看完整属性可点击「展开全部」。在第三方插件中停用 Neo Fusion 可恢复原生属性显示，同时撤销本插件的斜杠菜单和工具栏调整。
+在 Obsidian 1.15.1 上验证。摘要依赖 Markdown 视图内部的 `metadataEditor` 和属性行节点，缺少所需接口时保留原生显示。停用插件可恢复原生属性显示、斜杠菜单与工具栏布局，不修改笔记或第三方插件配置。

@@ -1,1 +1,10 @@
-{"id":"pretty-bases-groups","name":"Pretty Properties · 分组标签","version":"1.0.0","minAppVersion":"1.15.0","author":"Local","description":"将 Pretty Properties 的现有配色用于 Bases 表格、看板和卡片组标题，保留原生交互。","isDesktopOnly":false}
+{
+  "id": "pretty-bases-groups",
+  "name": "Pretty Bases Groups",
+  "version": "1.0.0",
+  "minAppVersion": "1.15.0",
+  "author": "HibernalGlow",
+  "authorUrl": "https://github.com/HibernalGlow",
+  "description": "Use Pretty Properties colors in Bases group headings and show compact dates, link labels, and group counts in Bases views.",
+  "isDesktopOnly": false
+}

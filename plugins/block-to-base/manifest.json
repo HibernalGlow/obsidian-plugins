@@ -1,9 +1,10 @@
 {
   "id": "block-to-base",
-  "name": "Block to Base · 块添加到数据库",
+  "name": "Block to Base",
   "version": "1.1.1",
   "minAppVersion": "1.9.0",
-  "author": "Local",
-  "description": "在编辑器右键或 Dragger 块菜单中一键将块添加到任意 Obsidian Bases (.base) 数据库，并整合复制块嵌入、折叠、提取新笔记及更多右键菜单项。",
+  "author": "HibernalGlow",
+  "authorUrl": "https://github.com/HibernalGlow",
+  "description": "Add editor blocks to Bases databases from the context menu, with block embeds, folding, note extraction, and optional Dragger actions.",
   "isDesktopOnly": false
 }
