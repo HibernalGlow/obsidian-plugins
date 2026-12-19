@@ -1,0 +1,10 @@
+{
+  "name": "@obsidian-plugins/block-to-base",
+  "version": "1.0.0",
+  "private": true,
+  "description": "在编辑器中右键任意段落、标题、列表项或引用块，一键注入原生 ^块ID 并添加到任意 Obsidian Bases (.base) 数据库。",
+  "obsidianPlugin": {
+    "id": "block-to-base",
+    "assets": ["manifest.json", "main.js", "styles.css"]
+  }
+}

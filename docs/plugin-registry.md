@@ -4,6 +4,7 @@
 
 | 插件 ID | 显示名 | 当前版本 | 最低 Obsidian 版本 | 定位 | 发布策略 | 额外运行时资源 |
 | --- | --- | --- | --- | --- | --- | --- |
+| `block-to-base` | Block to Base · 块添加到数据库 | `1.0.0` | `1.9.0` | 通用型 | Monorepo 独立 Release（可按需外发） | `styles.css` |
 | `neo-fusion` | Neo Fusion | `1.1.0` | `1.14.0` | 通用型 | Monorepo 独立 Release（可按需外发） | 无 |
 | `pretty-bases-groups` | Pretty Properties · 分组标签 | `1.0.0` | `1.15.0` | 通用型 | Monorepo 独立 Release（可按需外发） | `styles.css` |
 | `siyuan-tree` | 思源文档树 | `1.3.0` | `1.8.7` | 通用型 | Monorepo 独立 Release（可按需外发） | `styles.css` |

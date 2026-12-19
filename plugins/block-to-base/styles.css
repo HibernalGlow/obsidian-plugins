@@ -1,0 +1,38 @@
+.block-to-base-suggestion {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.block-to-base-suggestion-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+
+.block-to-base-badge {
+  font-size: 11px;
+  line-height: 1.4;
+  padding: 0 6px;
+  border-radius: 4px;
+  background-color: var(--background-modifier-hover);
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.block-to-base-suggestion-path {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.block-to-base-title-input {
+  width: 100%;
+  margin: 8px 0 16px;
+}
+
+.block-to-base-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

@@ -7,6 +7,7 @@
 ```text
 obsidian-plugins/
 ├── plugins/                  # 独立 Obsidian 插件（每个目录即一个独立插件）
+│   ├── block-to-base/        # 右键段落/文档一键挂载到任意 Obsidian Bases 数据库
 │   ├── neo-fusion/           # 核心斜杠菜单多列布局标记与方向键导航
 │   ├── pretty-bases-groups/  # Pretty Properties 配色接入 Bases 分组标题
 │   ├── siyuan-tree/          # 思源文档树（合并同名父笔记与文件夹、Emoji 图标）

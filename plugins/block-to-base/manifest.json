@@ -1,0 +1,9 @@
+{
+  "id": "block-to-base",
+  "name": "Block to Base · 块添加到数据库",
+  "version": "1.0.0",
+  "minAppVersion": "1.9.0",
+  "author": "Local",
+  "description": "在编辑器中右键任意段落、标题、列表项或引用块，一键注入原生 ^块ID 并添加到任意 Obsidian Bases (.base) 数据库。",
+  "isDesktopOnly": false
+}
