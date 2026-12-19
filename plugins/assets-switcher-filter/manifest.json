@@ -1,0 +1,9 @@
+{
+  "id": "assets-switcher-filter",
+  "name": "快速切换隐藏 assets",
+  "version": "1.0.0",
+  "minAppVersion": "1.15.1",
+  "description": "从快速切换候选中排除根目录 assets 下的文件与未创建链接。",
+  "author": "Local",
+  "isDesktopOnly": true
+}

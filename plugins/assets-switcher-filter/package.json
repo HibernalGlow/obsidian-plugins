@@ -1,0 +1,9 @@
+{
+  "name": "@obsidian-plugins/assets-switcher-filter",
+  "version": "1.0.0",
+  "private": true,
+  "obsidianPlugin": {
+    "id": "assets-switcher-filter",
+    "assets": ["manifest.json", "main.js"]
+  }
+}

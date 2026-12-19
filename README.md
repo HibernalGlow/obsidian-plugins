@@ -7,11 +7,17 @@
 ```text
 obsidian-plugins/
 ├── plugins/                  # 独立 Obsidian 插件（每个目录即一个独立插件）
+│   ├── assets-switcher-filter/ # 快速切换隐藏根目录 assets 下的候选
 │   ├── block-to-base/        # 右键段落/文档一键挂载到任意 Obsidian Bases 数据库
+│   ├── miro-canvas-performance/ # Miro Canvas 连线批量测量、后台降频和样式优化
 │   ├── neo-fusion/           # 核心斜杠菜单多列布局标记与方向键导航
 │   ├── pretty-bases-groups/  # Pretty Properties 配色接入 Bases 分组标题
-│   ├── siyuan-tree/          # 思源文档树（合并同名父笔记与文件夹、Emoji 图标）
-│   └── thesis-home/          # 论文首页 Bento Grid 卡片（个人 Vault 专属）
+│   ├── quick-peek-pin/        # Quick Peek Sidebar 左右侧栏固定按钮
+│   ├── sidebar-name-peek/   # 文件树和 Folder Git 截断名称悬停浮出
+│   ├── siyuan-embeds/       # 思源动态查询与原地编辑
+│   ├── siyuan-tree/          # 思源文档树图标（配合 Folder notes 的 Emoji/图标编辑）
+│   ├── thesis-home/          # 论文首页 Bento Grid 卡片（个人 Vault 专属）
+│   └── workspace-performance/ # 启动分时加载、反链扫描合并和隐藏统计页暂停
 ├── packages/                 # 预留给多插件共享工具与 UI 封装
 ├── docs/
 │   ├── architecture/         # Monorepo 与发布架构说明
@@ -48,4 +54,7 @@ pnpm package -- siyuan-tree
 
 - 每个插件在 `plugins/<id>/` 内独立维护 `manifest.json`、`package.json`、`versions.json`。
 - 打 Tag 格式为 `<plugin-id>@v<version>`（例如 `siyuan-tree@v1.3.0`），`.github/workflows/release-plugin.yml` 会仅校验并打包该插件并创建独立 GitHub Release。
-- 若某个通用插件后续计划上架 Obsidian 社区插件市场，只需为该插件建立独立发布仓库（如 `obsidian-siyuan-tree`），并在 `release-plugin.yml` 中启用同步步骤即可，无需拆分本 Monorepo。
+- 计划上架 Obsidian 社区市场的插件在 `plugins/<id>/` 内增加 `market.json`、英文 `README.md`、`LICENSE`，并在 `manifest.json` 使用真实 `author`、`authorUrl` 与不超过 250 字符的描述。
+- 市场发布采用**主仓单向镜像**：`.github/workflows/publish-market-plugin.yml` 在同一个 `<plugin-id>@v<version>` Tag 或手动触发时，校验插件、将运行时文件与文档导出到 `dist/market/<id>/`，推送到 `market.json` 指定的独立公开仓库的 `main` 分支和与 `manifest.version` 相同的 Tag，再创建包含 `manifest.json`、`main.js`、`styles.css` 的 GitHub Release。需要的仓库 Secret 为 `MARKET_SYNC_TOKEN`（对镜像仓库有 Contents 读写权限）。
+- 本地预览镜像产物：`pnpm market:publish -- <plugin-id>`；推送到镜像仓库需加 `--push`（或由 workflow 提供 `MARKET_SYNC_TOKEN`）。`market.json` 示例：`{"repo":"<owner>/<repo>","branch":"main","license":"MIT","author":"<name>"}`。
+- 首个接入该流程的插件为 `sidebar-name-peek`，对应镜像仓库 `HibernalGlow/obsidian-sidebar-name-peek`；GitHub 仓库、Secret 和 `obsidianmd/obsidian-releases` 的 PR 仍需用户手动创建/提交。

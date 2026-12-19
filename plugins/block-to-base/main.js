@@ -9,6 +9,7 @@ const {
   Modal,
   Menu,
   MarkdownView,
+  Platform,
   TFile,
   normalizePath,
 } = require("obsidian");
@@ -283,18 +284,33 @@ function ensureBlockIdOnEditor(editor, explicitLine) {
   return { blockId, sampleText: lineText };
 }
 
-function resolveLineFromCoords(view, position) {
-  try {
-    const cm = view && view.editor && view.editor.cm;
-    if (!cm || !position || typeof position.y !== "number") return null;
-    const rect = cm.contentDOM.getBoundingClientRect();
-    const probeX = Math.max(rect.left + 16, Math.min(rect.right - 16, (position.x || rect.left) + 36));
-    const pos = cm.posAtCoords({ x: probeX, y: position.y });
-    if (pos == null) return null;
-    return cm.state.doc.lineAt(pos).number - 1;
-  } catch (_) {
-    return null;
+// Dragger 2.2.0 takes a document-wide touch lock even for the two synchronous
+// mouse-down states (holding and ready_to_drag). Leave subsequent events alone.
+function deferMouseLock(cm, event) {
+  const shell = cm.plugins?.find?.(({ value }) =>
+    value?.view === cm && value.lockedDocument === null &&
+    typeof value.setLock === "function" && typeof value.consume === "function" &&
+    typeof value.onTouchMove === "function" && "lastPress" in value
+  )?.value;
+  if (!shell || Object.hasOwn(shell, "setLock") || !Object.isExtensible(shell)) return;
+  const original = shell.setLock;
+  function duringPress(locked) {
+    if (locked && event.currentTarget === cm.dom && event.eventPhase === 1) return;
+    return original.call(this, locked);
   }
+  shell.setLock = duringPress;
+  // A microtask can run between capture listeners on a native pointer event.
+  setTimeout(() => {
+    if (shell.setLock === duringPress) delete shell.setLock;
+  }, 0);
+}
+
+function isDraggerRoot(menu) {
+  // Obsidian attaches the item DOM to the menu only during sort(), after
+  // showAtPosition starts. The title fragments already exist on the items.
+  return menu.items?.some((item) =>
+    item.titleEl?.querySelector(".d-block-type-submenu-title-label")
+  );
 }
 
 class BasePickerModal extends FuzzySuggestModal {
@@ -548,33 +564,70 @@ class BlockToBasePlugin extends Plugin {
     const orig = Menu.prototype.showAtPosition;
     if (typeof orig !== "function") return;
 
+    const workspace = this.app.workspace;
+    const targets = new WeakMap();
+    const documents = new Set();
+    const onPress = (event) => {
+      if (!this.settings.integrateDraggerMenu || event.button !== 0) return;
+      const doc = event.currentTarget;
+      const handle = event.target.closest?.(".md-dragger-handle[data-block-start]");
+      if (!handle) {
+        // Dragger's Back item reopens the root at the cursor, keeping the original block.
+        if (targets.has(doc) && !event.target.closest?.(".menu")) targets.delete(doc);
+        return;
+      }
+      const dom = handle.closest(".cm-editor");
+      const view = workspace.getLeavesOfType("markdown")
+        .find((leaf) => leaf.view.editor?.cm?.dom === dom)?.view;
+      const line = Number(handle.dataset.blockStart) - 1;
+      // A handle in an embedded editor must never redirect edits to the active note.
+      targets.set(doc, null);
+      if (!view?.file || !Number.isInteger(line) || line < 0 || line >= view.editor.lineCount()) return;
+      targets.set(doc, { view, line, file: view.file });
+      if (Platform.isDesktop && event.pointerType === "mouse" &&
+          this.app.plugins.getPlugin("dragger")?.manifest.version === "2.2.0") {
+        deferMouseLock(view.editor.cm, event);
+      }
+    };
+    const attach = (doc) => {
+      if (!doc || documents.has(doc)) return;
+      documents.add(doc);
+      doc.addEventListener("pointerdown", onPress, true);
+    };
+    const detach = (doc) => {
+      if (!documents.delete(doc)) return;
+      doc.removeEventListener("pointerdown", onPress, true);
+      targets.delete(doc);
+    };
+    this.register(() => documents.forEach(detach));
+    attach(document);
+    workspace.iterateAllLeaves((leaf) => attach(leaf.view.containerEl.ownerDocument));
+    this.registerEvent(workspace.on("window-open", (_, win) => attach(win.document)));
+    this.registerEvent(workspace.on("window-close", (_, win) => detach(win.document)));
+
     this._origShowAtPosition = orig;
-    this._patchedShowAtPosition = function (position, doc) {
+    this._patchedShowAtPosition = function (...args) {
       try {
-        if (
-          plugin.settings.integrateDraggerMenu &&
-          !this._blockToBaseEnhanced &&
-          this.dom &&
-          this.dom.querySelector(".d-block-type-submenu-title-label")
-        ) {
-          this._blockToBaseEnhanced = true;
-          plugin.enhanceDraggerBlockMenu(this, position);
+        if (plugin._patchedShowAtPosition && plugin.settings.integrateDraggerMenu &&
+            !this._blockToBaseEnhanced && isDraggerRoot(this)) {
+          const target = targets.get(args[1] || document);
+          const view = target === undefined ? workspace.getActiveViewOfType(MarkdownView) : target?.view;
+          if (view?.file && view.editor && (!target || view.file === target.file)) {
+            plugin.enhanceDraggerBlockMenu(this, view, target?.line ?? view.editor.getCursor().line);
+            this._blockToBaseEnhanced = true;
+          }
         }
       } catch (err) {
         console.warn("[block-to-base] failed enhancing Dragger menu:", err);
       }
-      return orig.call(this, position, doc);
+      return orig.apply(this, args);
     };
 
     Menu.prototype.showAtPosition = this._patchedShowAtPosition;
   }
 
-  enhanceDraggerBlockMenu(menu, position) {
-    const view = this.app.workspace.getActiveViewOfType(MarkdownView);
-    if (!view || !view.file || !view.editor) return;
-
+  enhanceDraggerBlockMenu(menu, view, targetLine) {
     const editor = view.editor;
-    const targetLine = resolveLineFromCoords(view, position);
 
     menu.addSeparator();
 
@@ -601,9 +654,8 @@ class BlockToBasePlugin extends Plugin {
         .setTitle("折叠 / 展开")
         .setIcon("fold-vertical")
         .onClick(() => {
-          if (typeof targetLine === "number") {
-            editor.setCursor({ line: targetLine, ch: 0 });
-          }
+          if (this.app.workspace.activeLeaf !== view.leaf) this.app.workspace.setActiveLeaf(view.leaf);
+          editor.setCursor({ line: targetLine, ch: 0 });
           this.app.commands.executeCommandById("editor:toggle-fold");
         });
     });
@@ -622,26 +674,36 @@ class BlockToBasePlugin extends Plugin {
         item.setTitle("更多右键菜单").setIcon("ellipsis");
         if (typeof item.setSubmenu === "function") {
           const subMenu = item.setSubmenu();
-          if (typeof targetLine === "number") {
-            try {
-              const lineLen = editor.getLine(targetLine).length;
-              const cur = editor.getCursor("from");
-              if (cur.line !== targetLine && !editor.somethingSelected()) {
-                editor.setCursor({ line: targetLine, ch: Math.min(cur.ch, lineLen) });
-              }
-            } catch (_) {}
-          }
-          this._suppressSelfEditorMenu = true;
-          try {
-            this.app.workspace.trigger("editor-menu", subMenu, editor, view);
-          } finally {
-            this._suppressSelfEditorMenu = false;
-          }
-          if (!subMenu.items || subMenu.items.length === 0) {
-            subMenu.addItem((empty) => empty.setTitle("无其他插件右键项").setDisabled(true));
-          }
+          // Sheets call sort directly. Desktop checks for empty menus before sort.
+          const method = menu.presenter?.isSheet ? "sort" : "showAtPosition";
+          const show = subMenu[method];
+          subMenu[method] = (...args) => {
+            subMenu[method] = show;
+            this.populateEditorMenu(subMenu, view, targetLine);
+            return show.apply(subMenu, args);
+          };
         }
       });
+    }
+  }
+
+  populateEditorMenu(menu, view, line) {
+    const editor = view.editor;
+    const count = menu.items.length;
+    this._suppressSelfEditorMenu = true;
+    try {
+      const cur = editor.getCursor("from");
+      if (cur.line !== line) {
+        editor.setCursor({ line, ch: Math.min(cur.ch, editor.getLine(line).length) });
+      }
+      this.app.workspace.trigger("editor-menu", menu, editor, view);
+    } catch (err) {
+      console.warn("[block-to-base] failed building editor submenu:", err);
+    } finally {
+      this._suppressSelfEditorMenu = false;
+    }
+    if (menu.items.length === count) {
+      menu.addItem((item) => item.setTitle("无其他插件右键项").setDisabled(true));
     }
   }
 
@@ -736,7 +798,7 @@ class BlockToBasePlugin extends Plugin {
       return;
     }
 
-    const selectionText = editor.getSelection();
+    const selectionText = explicitLine == null ? editor.getSelection() : "";
     const resolved = resolveTargetLine(editor, explicitLine);
     if (!resolved) {
       new Notice("光标所在行为空，请先将光标移到有效段落或选中文本。");

@@ -1,0 +1,54 @@
+.sy-blocks .sy-bar, .sy-blocks .sy-origin {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65em;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.sy-blocks .sy-origin {
+  justify-content: flex-start;
+  padding: .15em 0;
+}
+.sy-blocks .sy-origin > a {
+  display: inline-flex;
+  gap: .4em;
+  align-items: center;
+  color: var(--text-muted);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.sy-blocks .sy-origin > a:hover {color: var(--text-accent); text-decoration: underline}
+.sy-blocks .sy-origin > a svg {width: 1em; height: 1em; flex-shrink: 0}
+.sy-blocks .sy-entry {padding-block: .2em .32em}
+.sy-blocks .sy-entry:last-child {padding-bottom: 0}
+.sy-blocks .sy-entry + .sy-entry {border-top: 1px solid var(--background-modifier-border)}
+.sy-blocks .sy-action {cursor: pointer; font-size: var(--font-ui-small); height: 1.9em}
+.sy-blocks .sy-body.markdown-embed,
+.sy-blocks .sy-body > .markdown-embed-content {
+  max-height: none;
+  height: auto;
+  overflow: visible;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.sy-blocks .sy-static > :first-child {margin-top: 0}
+.sy-blocks .sy-static > :last-child {margin-bottom: 0}
+.sy-blocks .sy-body.blp-inline-edit-active .sy-static {display: none}
+.sy-blocks .sy-body .blp-inline-edit-root .cm-sizer {min-height: 0 !important}
+.sy-blocks .sy-body .blp-inline-edit-root .cm-content {padding-top: 0 !important}
+.sy-blocks .sy-body .blp-inline-edit-root .cm-scroller {height: auto; max-height: none}
+.sy-blocks .sy-action[hidden] {display: none}
+.sy-blocks .sy-body.sy-mounting .blp-inline-edit-root {visibility: hidden}
+/* Pretty Properties reserves space above a full note for its icon and banner. */
+.sy-blocks .blp-inline-edit-root .view-content > .pp-image-buttons-row,
+.sy-blocks .blp-inline-edit-root .pp-banner {display: none !important}
+.sy-blocks .blp-inline-edit-root .cm-scroller > :is(.icon-wrapper,.pp-banner) {display: none !important}
+/* In the main workspace siyuan-compat gives icon-only notes a stronger header rule. */
+.sy-blocks .sy-entry .sy-body .blp-inline-edit-root .view-content
+  > .markdown-source-view > .cm-editor > .cm-scroller > .cm-sizer {
+  margin-top: 0 !important;
+}

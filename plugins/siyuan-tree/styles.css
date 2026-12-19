@@ -1,8 +1,3 @@
-.nav-files-container .nav-file.sy-duplicate { display: none !important; }
-.nav-files-container .nav-folder-title.sy-current {
-  background-color: var(--nav-item-background-active);
-  color: var(--nav-item-color-active);
-}
 .nav-files-container .sy-tree-icon {
   display: inline-flex; align-items: center; justify-content: center;
   width: 18px; height: 18px; flex: 0 0 18px; font-size: 16px; line-height: 1;
@@ -99,3 +94,22 @@ body:not(.is-mobile) .modal:has(.sy-icon-editor) { width:min(404px,92vw); }
   font:23px/1 var(--sy-emoji-font,var(--font-interface)); color:var(--text-normal);
 }
 .sy-icon-editor .sy-icon-actions button:first-child:nth-last-child(3) { margin-right:auto; }
+
+/* Keep the same picker usable with mobile theme button minimums and the IME. */
+body.is-phone .sy-icon-editor {
+  & .sy-icon-query { gap: 6px; }
+  & .sy-icon-query input { font-size: 14px; padding-inline: 8px; }
+  & .sy-icon-random { padding-inline: 8px; gap: 4px; }
+  & .sy-embedded-picker button:is(.cn-emoji-cell,.cn-emoji-tab) {
+    min-width: 0;
+    min-height: 0;
+    height: 38px;
+    padding: 0;
+  }
+  & .cn-emoji-tabs { gap: 0; }
+  & .cn-emoji-grid {
+    height: clamp(88px, calc(100dvh - var(--keyboard-height, 0px) - 356px), 202px);
+    gap: 3px;
+  }
+  & .sy-icon-actions { padding-bottom: 4px; }
+}

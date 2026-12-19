@@ -1,7 +1,7 @@
 {
   "id": "block-to-base",
   "name": "Block to Base · 块添加到数据库",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "minAppVersion": "1.9.0",
   "author": "Local",
   "description": "在编辑器右键或 Dragger 块菜单中一键将块添加到任意 Obsidian Bases (.base) 数据库，并整合复制块嵌入、折叠、提取新笔记及更多右键菜单项。",

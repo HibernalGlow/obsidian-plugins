@@ -1,0 +1,79 @@
+name: Publish Market Plugin
+
+on:
+  push:
+    tags:
+      - "*@v*"
+  workflow_dispatch:
+    inputs:
+      plugin_id:
+        description: "Plugin directory name with market.json (e.g. sidebar-name-peek)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  publish-market:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Resolve plugin and market config
+        id: meta
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            PLUGIN_ID="${{ inputs.plugin_id }}"
+            VERSION=$(node -p "require('./plugins/${PLUGIN_ID}/manifest.json').version")
+          else
+            TAG="${GITHUB_REF_NAME}"
+            PLUGIN_ID="${TAG%%@v*}"
+            VERSION="${TAG#*@v}"
+            MANIFEST_VERSION=$(node -p "require('./plugins/${PLUGIN_ID}/manifest.json').version")
+            if [ "$VERSION" != "$MANIFEST_VERSION" ]; then
+              echo "Tag version ($VERSION) does not match manifest.json ($MANIFEST_VERSION)"
+              exit 1
+            fi
+          fi
+          if [ ! -f "plugins/${PLUGIN_ID}/market.json" ]; then
+            echo "plugins/${PLUGIN_ID}/market.json not found; skipping market sync."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "plugin_id=${PLUGIN_ID}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "configured=true" >> "$GITHUB_OUTPUT"
+
+      - name: Validate plugin
+        if: steps.meta.outputs.configured == 'true'
+        run: node scripts/validate-plugins.mjs "${{ steps.meta.outputs.plugin_id }}"
+
+      - name: Mirror source to market repository
+        if: steps.meta.outputs.configured == 'true'
+        env:
+          MARKET_SYNC_TOKEN: ${{ secrets.MARKET_SYNC_TOKEN }}
+        run: node scripts/publish-market-plugin.mjs "${{ steps.meta.outputs.plugin_id }}" --push
+
+      - name: Create or update market release
+        if: steps.meta.outputs.configured == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.MARKET_SYNC_TOKEN }}
+        run: |
+          PLUGIN_ID="${{ steps.meta.outputs.plugin_id }}"
+          VERSION="${{ steps.meta.outputs.version }}"
+          REPO=$(node -p "require('./plugins/${PLUGIN_ID}/market.json').repo")
+          OUT="dist/market/${PLUGIN_ID}"
+          ASSETS=("${OUT}/manifest.json" "${OUT}/main.js")
+          if [ -f "${OUT}/styles.css" ]; then ASSETS+=("${OUT}/styles.css"); fi
+          if gh release view "${VERSION}" --repo "${REPO}" >/dev/null 2>&1; then
+            gh release upload "${VERSION}" "${ASSETS[@]}" --repo "${REPO}" --clobber
+          else
+            gh release create "${VERSION}" "${ASSETS[@]}" --repo "${REPO}" \
+              --title "${PLUGIN_ID} v${VERSION}" \
+              --notes "Mirrored from monorepo commit ${{ github.sha }} at plugins/${PLUGIN_ID}." \
+              --verify-tag
+          fi

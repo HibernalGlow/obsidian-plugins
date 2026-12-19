@@ -1,0 +1,9 @@
+{
+  "id": "siyuan-embeds",
+  "name": "思源动态嵌入",
+  "version": "1.0.0",
+  "minAppVersion": "1.12.0",
+  "description": "日记拾光、随读与引用汇总。使用 Block Link Plus 原地编辑并跳转到来源。",
+  "author": "Local",
+  "isDesktopOnly": false
+}

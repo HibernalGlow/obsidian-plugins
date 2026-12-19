@@ -1,0 +1,9 @@
+{
+  "id": "workspace-performance",
+  "name": "工作区性能优化",
+  "version": "1.0.0",
+  "minAppVersion": "1.15.1",
+  "author": "Local",
+  "description": "延后虚拟链接索引，合并反向链接扫描，暂停隐藏统计页的图表渲染。",
+  "isDesktopOnly": true
+}

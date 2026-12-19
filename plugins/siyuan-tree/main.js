@@ -8,6 +8,53 @@ function isEmoji(value) {
     && [...graphemes.segment(value)].length === 1;
 }
 
+// Pretty Properties 2.3.8, top-level Markdown notes only. Ignore embedded
+// views, custom images, dates and labels. File identity is checked again on save.
+function titleEmojiTarget(app, event) {
+  if (event.defaultPrevented || event.button !== 0 || event.detail > 1 ||
+      event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+  const icon = event.target?.closest?.(
+    '.mod-root .workspace-leaf-content[data-type="markdown"] > .view-content.has-icon ' +
+    ':is(.cm-scroller,.markdown-preview-view) > .icon-wrapper .pp-icon');
+  if (!icon) return;
+  const pp = app.plugins?.getPlugin?.('pretty-properties');
+  if (!pp?.settings?.enableIcon || pp.settings.iconProperty !== 'icon') return;
+  const view = app.workspace.activeLeaf?.view;
+  const file = view?.file;
+  if (!(file instanceof TFile) || file.extension !== 'md' || protectedPath(file.path) ||
+      view.getViewType() !== 'markdown' || app.workspace.getActiveFile() !== file ||
+      icon.closest('.view-content,.markdown-embed,.canvas-node') !== view.contentEl) return;
+  const raw = app.metadataCache.getFileCache(file)?.frontmatter?.icon;
+  if (typeof raw !== 'string' || !isEmoji(raw) ||
+      icon.querySelector('.pp-text-icon')?.textContent?.trim() !== raw) return;
+  return {file, raw};
+}
+
+function mountTitleEmoji(plugin, root) {
+  let dialog;
+  function tap(event) {
+    try {
+      const target = titleEmojiTarget(plugin.app, event);
+      if (!target || dialog?.modalEl?.isConnected) return;
+      const editor = new IconEditor(plugin, target.file, target.raw);
+      dialog = editor;
+      editor.onClose = () => { if (dialog === editor) dialog = null; };
+      editor.open();
+      event.preventDefault();
+      event.stopPropagation();
+    } catch (error) {
+      dialog?.close();
+      console.warn('[siyuan-tree] title Emoji panel unavailable', error);
+    }
+  }
+  root.addEventListener('click', tap, true);
+  return () => {
+    root.removeEventListener('click', tap, true);
+    if (dialog?.modalEl?.isConnected) dialog.close();
+    dialog = null;
+  };
+}
+
 class IconEditor extends Modal {
   constructor(plugin, file, raw) {
     super(plugin.app);
@@ -24,12 +71,15 @@ class IconEditor extends Modal {
     const path = contentEl.createDiv('sy-icon-path');
     path.setText(file.path);
     path.title = file.path;
+    const phone = document.body.classList.contains('is-phone');
     const row = contentEl.createDiv('sy-icon-query');
     const original = isEmoji(this.raw) ? this.raw : folder ? '📁' : '📄';
     const preview = row.createSpan({cls:'sy-icon-preview', text:original});
     preview.setAttribute('aria-label', '图标预览');
     const field = row.createEl('input', {type:'search', placeholder:'中英文搜索或粘贴 Emoji'});
     field.setAttribute('aria-label', '搜索 Emoji');
+    // Let users browse the grid before summoning the software keyboard.
+    if (phone) field.setAttribute('tabindex', '-1');
     field.autocomplete = 'off';
     const random = row.createEl('button', {cls:'sy-icon-random', type:'button'});
     setIcon(random.createSpan(), 'shuffle');
@@ -40,8 +90,8 @@ class IconEditor extends Modal {
       if (!isEmoji(value)) return;
       field.value = value;
       field.dispatchEvent(new Event('input'));
-      field.focus();
-      field.select();
+      if (phone) field.blur();
+      else { field.focus(); field.select(); }
     };
     let candidates;
     const setCandidates = (pool, scope) => {
@@ -97,8 +147,7 @@ class IconEditor extends Modal {
         picker.onKeyDown(event);
       }
     };
-    field.focus();
-    field.select();
+    if (!phone) { field.focus(); field.select(); }
   }
 
   // Reuse cn-emoji 1.0's category, filtering and rendering code. Its default
@@ -231,42 +280,41 @@ class IconEditor extends Modal {
 module.exports = class SiYuanTree extends Plugin {
   async onload() {
     this.config = (await this.loadData()) || {};
+    if (this.config.titleEmoji !== false && document.body?.classList.contains('is-phone') &&
+        this.app.workspace.containerEl) {
+      this.register(mountTitleEmoji(this, this.app.workspace.containerEl));
+    }
     this.books = this.config.notebooks || {};
     this.folders = this.config.folders || {};
     this.pending = Promise.resolve();
-    this.trees = new WeakSet();
+    this.roots = new Set();
     this.frame = 0;
+    this.folderNotesWarned = false;
+    let stopped = false;
     const refresh = () => {
-      if (!this.frame) this.frame = requestAnimationFrame(() => {
+      if (!stopped && !this.frame) this.frame = requestAnimationFrame(() => {
         this.frame = 0;
         this.render();
       });
     };
-    const observer = new MutationObserver(changes => {
-      if (changes.some(c => c.target.closest?.('.nav-files-container') ||
-        [...c.addedNodes].some(n => n.querySelector?.('.nav-files-container')))) refresh();
+    this.observer = new MutationObserver(changes => {
+      if (changes.some(c => c.type === 'attributes' ||
+        [...c.addedNodes].some(n => n.nodeType === 1 && !n.classList.contains('sy-tree-icon')))) refresh();
     });
-    this.app.workspace.onLayoutReady(() => {
-      observer.observe(document.body, {childList: true, subtree: true, attributes: true,
-        attributeFilter: ['data-path']});
-      refresh();
-    });
+    this.app.workspace.onLayoutReady(refresh);
     this.register(() => {
-      observer.disconnect();
+      stopped = true;
+      this.observer.disconnect();
+      this.roots.clear();
       cancelAnimationFrame(this.frame);
       document.querySelectorAll('.sy-tree-icon').forEach(el => el.remove());
-      document.querySelectorAll('.sy-paired,.sy-current,.sy-duplicate').forEach(el =>
-        el.classList.remove('sy-paired', 'sy-current', 'sy-duplicate'));
     });
     this.registerEvent(this.app.workspace.on('file-open', refresh));
     this.registerEvent(this.app.workspace.on('layout-change', refresh));
-    const refilter = () => {
-      for (const {view} of this.app.workspace.getLeavesOfType('file-explorer'))
-        if (this.trees.has(view.tree)) view.tree.applySearchFilter();
-      refresh();
-    };
-    this.registerEvent(this.app.metadataCache.on('resolved', refilter));
-    this.registerEvent(this.app.metadataCache.on('changed', refresh));
+    this.registerEvent(this.app.metadataCache.on('changed', file => {
+      if (file.extension === 'md') refresh();
+    }));
+    this.registerEvent(this.app.metadataCache.on('resolved', refresh));
     for (const event of ['rename', 'create', 'delete'])
       this.registerEvent(this.app.vault.on(event, refresh));
     const track = (file, from) => {
@@ -289,24 +337,21 @@ module.exports = class SiYuanTree extends Plugin {
       if (!icon || e.defaultPrevented) return false;
       e.preventDefault();
       e.stopPropagation();
-      const [path, raw, paired] = JSON.parse(icon.dataset.key);
-      const file = this.app.vault.getAbstractFileByPath(paired ? path + '.md' : path);
+      e.stopImmediatePropagation();
+      const [, raw, target] = JSON.parse(icon.dataset.key);
+      const file = this.app.vault.getAbstractFileByPath(target);
       if (file && !protectedPath(file.path)) new IconEditor(this, file, raw).open();
       return true;
     };
     this.registerDomEvent(document, 'keydown', e => {
       if (e.key === 'Enter' || e.key === ' ') openEditor(e);
     }, true);
-    this.registerDomEvent(document, 'click', e => {
-      if (openEditor(e)) return;
-      const row = e.target.closest?.('.nav-folder-title.sy-paired');
-      if (!row || e.defaultPrevented || e.button !== 0 || e.shiftKey || e.altKey ||
-          e.target.closest('.collapse-icon, .qt-handle, input, [contenteditable=true]')) return;
-      const note = this.app.vault.getAbstractFileByPath(row.dataset.path + '.md');
-      if (!(note instanceof TFile)) return;
-      e.preventDefault();
-      e.stopPropagation();
-      void this.app.workspace.getLeaf(e.metaKey || e.ctrlKey ? 'tab' : false).openFile(note);
+    // Folder notes listens on document capture; use window capture so icon
+    // clicks edit the icon without also opening or collapsing the folder note.
+    const ownerDocument = this.app.workspace.containerEl?.ownerDocument ?? document;
+    const ownerWindow = ownerDocument.defaultView ?? window;
+    this.registerDomEvent(ownerWindow, 'click', e => {
+      openEditor(e);
     }, true);
   }
 
@@ -322,72 +367,76 @@ module.exports = class SiYuanTree extends Plugin {
     return operation;
   }
 
-  // Let Obsidian exclude duplicates before virtual layout so that scrolling,
-  // selection and drag targets agree on the visible rows.
-  attach(view) {
-    const tree = view.tree;
-    if (!tree || this.trees.has(tree) || typeof tree.applySearchFilter !== 'function') return;
-    const original = tree.applySearchFilter;
-    const own = Object.hasOwn(tree, 'applySearchFilter');
-    const {metadataCache} = this.app;
-    const books = this.books;
-    const wrapper = function(...args) {
-      if (view.searchQuery) return original.apply(this, args);
-      const previous = this.filter;
-      this.filter = item => {
-        if (previous && !previous(item)) return false;
-        const file = item.file;
-        if (file?.extension !== 'md' || !Object.hasOwn(books, file.path.split('/')[0])) return true;
-        const sibling = view.fileItems[file.path.slice(0, -3)]?.file;
-        return !(sibling instanceof TFolder && metadataCache.getFileCache(file)?.frontmatter?.siyuan_id);
-      };
-      try { return original.apply(this, args); }
-      finally { this.filter = previous; }
-    };
-    this.trees.add(tree);
-    tree.applySearchFilter = wrapper;
-    this.register(() => {
-      if (tree.applySearchFilter !== wrapper) return;
-      if (own) tree.applySearchFilter = original;
-      else delete tree.applySearchFilter;
-      tree.applySearchFilter();
-      tree.infinityScroll?.invalidateAll?.();
-    });
-    tree.applySearchFilter();
+  // Folder notes 1.8.29 exposes public API 1.0.0. Missing, incompatible or
+  // excluded folders simply keep native folder behavior and plain folder icons.
+  folderNoteFor(path) {
+    const api = this.app.plugins?.plugins?.['folder-notes']?.api;
+    if (typeof api?.getEnabledFolderNote !== 'function') return null;
+    try {
+      const note = api.getEnabledFolderNote(path);
+      return note instanceof TFile ? note : null;
+    } catch (error) {
+      if (!this.folderNotesWarned) {
+        this.folderNotesWarned = true;
+        console.warn('[siyuan-tree] folder-notes API unavailable', error);
+      }
+      return null;
+    }
   }
 
   render() {
     const {vault, metadataCache, workspace} = this.app;
-    const current = workspace.getActiveFile()?.path;
-    for (const leaf of workspace.getLeavesOfType('file-explorer')) {
+    const leaves = workspace.getLeavesOfType('file-explorer');
+    const roots = new Set(leaves.map(l => l.view.navFileContainerEl).filter(Boolean));
+    if (roots.size !== this.roots.size || [...roots].some(root => !this.roots.has(root))) {
+      this.observer.disconnect();
+      this.roots = roots;
+      for (const root of roots) this.observer.observe(root, {
+        childList: true, subtree: true, attributes: true, attributeFilter: ['data-path']
+      });
+    }
+    for (const leaf of leaves) {
       const view = leaf.view;
       const root = view.navFileContainerEl;
       if (!root) continue;
-      this.attach(view);
       for (const row of root.querySelectorAll('.tree-item-self[data-path]')) {
         const path = row.dataset.path;
-        const inBook = Object.hasOwn(this.books, path.split('/')[0]);
         const folder = row.classList.contains('nav-folder-title');
-        const note = vault.getAbstractFileByPath(folder ? path + '.md' : path);
-        const fm = note instanceof TFile && note.extension === 'md' ?
-          metadataCache.getFileCache(note)?.frontmatter : null;
-        const paired = !!(inBook && fm?.siyuan_id && folder);
-        const sibling = inBook && !folder && fm?.siyuan_id && vault.getAbstractFileByPath(path.slice(0,-3));
-        const duplicate = !view.searchQuery && sibling instanceof TFolder &&
-          !!view.fileItems?.[sibling.path];
-        row.parentElement.classList.toggle('sy-duplicate', duplicate && !this.trees.has(view.tree));
-        row.classList.toggle('sy-paired', paired);
-        row.classList.toggle('sy-current', paired && current === note.path);
         const old = row.querySelector(':scope > .sy-tree-icon');
-        if (path === '/' || duplicate || (!folder && note?.extension !== 'md')) {
+        if (path === '/') {
           old?.remove();
           continue;
         }
-        const raw = String((folder && !paired ?
-          (Object.hasOwn(this.folders, path) ? this.folders[path] :
-            Object.hasOwn(this.books, path) ? this.books[path] : '') : fm?.icon) ?? '');
-        const fallback = folder ? (paired ? '📑' : '📁') : '📄';
-        const key = JSON.stringify([path, raw, paired]);
+        let raw = '';
+        let target = path;
+        let fallback = '📄';
+        let folderIcon = false;
+        if (folder) {
+          const note = this.folderNoteFor(path);
+          if (note && note.extension === 'md') {
+            target = note.path;
+            raw = String(metadataCache.getFileCache(note)?.frontmatter?.icon ?? '');
+            fallback = '📑';
+          } else {
+            if (!vault.getAbstractFileByPath(path)) {
+              old?.remove();
+              continue;
+            }
+            folderIcon = true;
+            const book = path.split('/')[0];
+            raw = String((Object.hasOwn(this.folders, path) ? this.folders[path] :
+              Object.hasOwn(this.books, book) ? this.books[book] : '') ?? '');
+            fallback = '📁';
+          }
+        } else {
+          const note = vault.getAbstractFileByPath(path);
+          if (!(note instanceof TFile) || note.extension !== 'md') {
+            old?.remove();
+            continue;
+          }
+          raw = String(metadataCache.getFileCache(note)?.frontmatter?.icon ?? '');
+        }
+        const key = JSON.stringify([path, raw, target]);
         if (old?.dataset.key === key) continue;
         old?.remove();
         const icon = document.createElement('span');
@@ -396,7 +445,7 @@ module.exports = class SiYuanTree extends Plugin {
         if (!protectedPath(path)) {
           icon.setAttribute('role', 'button');
           icon.tabIndex = 0;
-          icon.title = folder && !paired ? '更换文件夹图标' : '更换文档图标';
+          icon.title = folderIcon ? '更换文件夹图标' : '更换文档图标';
           icon.setAttribute('aria-label', icon.title + ' ' + path.split('/').pop());
         } else icon.setAttribute('aria-hidden', 'true');
         const link = raw.match(/^\[\[(assets\/siyuan-icons\/[^\]]+)\]\]$/);

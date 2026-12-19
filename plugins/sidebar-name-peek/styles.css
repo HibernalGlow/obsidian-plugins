@@ -1,0 +1,24 @@
+body > .sidebar-name-peek {
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: var(--layer-popover, 30);
+  box-sizing: border-box;
+  width: max-content;
+  max-height: calc(100vh - 12px);
+  display: flex;
+  align-items: center;
+  padding: 2px 10px;
+  pointer-events: none;
+  user-select: none;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background-color: var(--background-secondary);
+  background-image: linear-gradient(var(--background-modifier-hover), var(--background-modifier-hover));
+  box-shadow: 0 1px 4px rgb(0 0 0 / 10%);
+}
+
+body > .sidebar-name-peek > .sidebar-name-peek-tag {
+  flex: none;
+  white-space: nowrap;
+}

@@ -1,0 +1,9 @@
+{
+  "name": "@obsidian-plugins/siyuan-embeds",
+  "version": "1.0.0",
+  "private": true,
+  "obsidianPlugin": {
+    "id": "siyuan-embeds",
+    "assets": ["manifest.json", "main.js", "styles.css"]
+  }
+}

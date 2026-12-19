@@ -1,0 +1,53 @@
+/* A pinned dock participates in the workspace flex layout. Obsidian owns
+   its inline width and resize handle. The other dock can still float. */
+body.sidebar-overlay-mode .workspace > .workspace-split.mod-horizontal.mod-sidedock.quick-peek-docked {
+  position: relative !important;
+  left: auto !important;
+  right: auto !important;
+  max-width: none !important;
+  transition: none !important;
+  box-shadow: none !important;
+  z-index: auto;
+}
+body.sidebar-overlay-mode .workspace:has(> .mod-right-split.quick-peek-docked)
+  > .right-sidebar-trigger-zone {
+  display: none !important;
+}
+.mod-sidedock .workspace-tab-header-container > button.quick-peek-pin {
+  -webkit-app-region: no-drag;
+  flex: 0 0 24px;
+  align-self: center;
+  width: 24px;
+  height: 24px;
+  padding: 0 !important;
+  justify-content: center;
+  align-items: center;
+  border: 0 !important;
+  border-radius: 7px;
+  box-shadow: none !important;
+  background: transparent !important;
+  color: var(--text-normal);
+  cursor: pointer;
+  --icon-size: 16px;
+}
+.mod-sidedock button.quick-peek-pin > svg.svg-icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  stroke-width: var(--icon-stroke, 1.75);
+}
+.mod-sidedock button.quick-peek-pin[aria-pressed="false"] svg {
+  transform: rotate(35deg);
+}
+.mod-sidedock .workspace-tab-header-container > button.quick-peek-pin:hover {
+  background: var(--background-modifier-hover) !important;
+}
+.mod-sidedock .workspace-tab-header-container > button.quick-peek-pin[aria-pressed="true"] {
+  color: var(--text-accent);
+}
+.mod-sidedock button.quick-peek-pin[aria-pressed="true"] svg {
+  fill: color-mix(in srgb, currentColor 25%, transparent);
+}
+.mod-sidedock button.quick-peek-pin:focus-visible {
+  outline: 2px solid var(--text-normal);
+}

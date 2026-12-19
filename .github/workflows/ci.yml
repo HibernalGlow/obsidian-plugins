@@ -15,3 +15,9 @@ jobs:
           node-version: "22"
       - name: Validate plugin manifests, versions, and JS syntax
         run: node scripts/validate-plugins.mjs
+      - name: Test Miro Canvas performance plugin
+        run: node --test plugins/miro-canvas-performance/main.test.cjs
+      - name: Test sidebar name previews
+        run: node --test plugins/sidebar-name-peek/main.test.cjs
+      - name: Test workspace and tree performance
+        run: node --test plugins/workspace-performance/main.test.cjs plugins/siyuan-tree/main.test.cjs

@@ -1,0 +1,10 @@
+{
+  "id": "sidebar-name-peek",
+  "name": "Sidebar Name Peek",
+  "version": "1.0.1",
+  "minAppVersion": "1.15.1",
+  "description": "Expand truncated file, folder, and Folder Git names in place on hover while preserving native clicks, drag, and layout.",
+  "author": "HibernalGlow",
+  "authorUrl": "https://github.com/HibernalGlow",
+  "isDesktopOnly": true
+}

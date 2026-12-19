@@ -1,0 +1,9 @@
+{
+  "id": "miro-canvas-performance",
+  "name": "Miro Canvas · 性能优化",
+  "version": "1.0.0",
+  "minAppVersion": "1.15.0",
+  "author": "Local",
+  "description": "批量读取连线坐标，减少 Miro Canvas 重复排版和 CSS 片段重写。",
+  "isDesktopOnly": false
+}

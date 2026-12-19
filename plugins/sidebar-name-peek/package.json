@@ -1,0 +1,9 @@
+{
+  "name": "@obsidian-plugins/sidebar-name-peek",
+  "version": "1.0.1",
+  "private": true,
+  "obsidianPlugin": {
+    "id": "sidebar-name-peek",
+    "assets": ["manifest.json", "main.js", "styles.css"]
+  }
+}

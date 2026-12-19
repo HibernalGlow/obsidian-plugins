@@ -64,6 +64,30 @@ for (const dirName of pluginDirs) {
     }
   }
 
+  const marketPath = path.join(dir, "market.json");
+  if (fs.existsSync(marketPath)) {
+    try {
+      const market = JSON.parse(fs.readFileSync(marketPath, "utf8"));
+      if (!/^[\w.-]+\/[\w.-]+$/.test(market.repo || "")) {
+        fail(dirName, "market.json repo must be owner/name");
+      }
+      if (!/^[\w.-]+$/.test(market.branch || "")) {
+        fail(dirName, "market.json branch is invalid");
+      }
+      for (const file of ["README.md", "LICENSE"]) {
+        if (!fs.existsSync(path.join(dir, file))) fail(dirName, `market plugin missing ${file}`);
+      }
+      if (!manifest.author || manifest.author === "Local") {
+        fail(dirName, "market plugin needs a real manifest.author");
+      }
+      if (!manifest.description || manifest.description.length > 250) {
+        fail(dirName, "market plugin description must be 1-250 characters");
+      }
+    } catch (err) {
+      fail(dirName, `invalid market.json: ${err.message}`);
+    }
+  }
+
   try {
     execFileSync(process.execPath, ["--check", mainPath], { stdio: "pipe" });
   } catch (err) {

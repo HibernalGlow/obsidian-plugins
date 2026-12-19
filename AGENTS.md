@@ -1,0 +1,29 @@
+# Obsidian 插件开发约定
+
+适用于本仓库所有插件的新功能、修复和重构。以实际安装的插件、主题和 CSS 片段共存为默认环境。
+
+## 模块和接口
+
+- 每个可独立使用的功能应可单独停用、测试、部署和回滚。跨多个插件的增强优先放在独立插件中。既有插件内的可选功能使用独立模块和开关，入口只负责组装、配置与生命周期。
+- 分离业务逻辑、宿主接口、第三方适配和界面渲染。不要跨插件导入私有文件、共享可变全局状态、依赖加载顺序或修改其他插件的源码与配置。
+- 为可替换模块定义小而明确的接口。默认使用 `mount(context) -> dispose`，传入所需依赖，释放函数可重复调用。按接入对象隔离适配器，使用稳定的 `id` 和明确的输入、返回值与无匹配语义。跨插件接口注明版本，破坏性变更保留兼容路径或明确迁移步骤。用类型或 JSDoc 描述契约，README 给出接入、停用和回退方法。
+- 在模块边界处理初始化和运行期错误。失败时清理部分初始化的资源、停用受影响的适配并保留宿主行为。日志包含插件和模块标识，避免刷屏或记录笔记内容。缺少可选依赖、版本不兼容、节点替换或接口消失时安全跳过。
+
+## 共存和性能
+
+- 开工前核对目标库中实际启用的插件、版本、主题、片段及相关视图，特别检查共用 DOM、命令、快捷键、事件和数据的插件。优先使用 Obsidian 公开 API。确需内部接口时集中到适配层，检查能力与签名，记录适用版本和降级路径。
+- 仅操作自己拥有的节点、样式、设置和资源。CSS 使用插件命名空间并限定作用域。尊重主题、缩放、键盘、输入法和减少动态效果设置。默认保留原生点击、拖拽、选择、编辑、菜单与其他插件的事件顺序。避免全局拦截、原型补丁和整段重写宿主 DOM。必须包装方法时保留上下文、参数和返回值，卸载只撤销仍属于自己的包装。
+- 限定监听范围和生命周期，按需测量、委托事件、合并高频更新。避免全库扫描、全局 DOM 观察和常驻轮询。考虑多窗口、延迟挂载、视图替换、设置切换和重复重载。卸载时清理事件、观察器、定时器、动画帧、挂载节点及异步回调。
+- 保留工作区已有改动和用户数据。只部署目标插件，禁止覆盖库中的 `data.json` 或为测试批量停用其他插件。配置有兼容默认值，写入仅限自身，迁移须能安全重试。
+
+## 发布与市场镜像
+
+- 主仓 `plugins/<id>/` 是唯一源码真源。社区市场插件用插件目录内的 `market.json` 声明独立公开镜像仓库，由 `scripts/publish-market-plugin.mjs` 与 `.github/workflows/publish-market-plugin.yml` 单向导出、提交、打 Tag 并创建 Release；禁止双向 submodule、手工双份维护或把整个 Monorepo 当作插件仓库提交。
+- 市场插件必须具备真实 `manifest.author`（不能是 `Local`）、`authorUrl`、英文名称与不超过 250 字符的英文描述、英文 `README.md`、`LICENSE`、与 `manifest.version` 一致的 `versions.json`。Release Tag 为 `manifest.version`（不带 `v`），资产只放 `manifest.json`、`main.js` 与有则必需的 `styles.css`；严禁包含 `data.json`、私钥或本地路径。
+- GitHub 侧必须先创建公开镜像仓库，配置对目标仓库有 Contents 读写权限的 `MARKET_SYNC_TOKEN` Secret；之后推送 `<plugin-id>@v<version>` Tag 或手动触发 workflow。上架还需用户自行向 `obsidianmd/obsidian-releases` 提交 `community-plugins.json` PR，agent 不代为提交或推送。
+- 改动记录（2026-12-19，基线 `ecde560（工作区未提交）`）：为 `sidebar-name-peek` 增加 `market.json`（目标 `HibernalGlow/obsidian-sidebar-name-peek`）、MIT `LICENSE`、双语市场 README，`manifest.json` 改为英文名称/描述与真实作者；新增 `scripts/publish-market-plugin.mjs`（`pnpm market:publish -- <id>` 本地快照，`--push` 推送）和 `.github/workflows/publish-market-plugin.yml`；`scripts/validate-plugins.mjs` 增加市场元数据校验。验证：`node scripts/validate-plugins.mjs` 11 项通过、`node --test plugins/sidebar-name-peek/main.test.cjs` 10 项通过、镜像快照与本地 bare 仓库推送/克隆验证通过（未推送 GitHub，未向市场提交 PR，未通知 Obsidian 审核）。回退：删除该插件 `market.json` 即跳过市场同步，本地 Vault 行为不受影响。
+
+## 验证与交付
+
+- 覆盖正常路径、非目标场景、缺失依赖、单模块故障隔离、重复挂载和卸载清理。对共用同一视图的已安装插件做针对性回归，检查交互、布局和性能。使用实际库验证时保留原有插件组合与工作状态，区分自动化、运行时实测和未验证项。
+- 同步维护插件的 manifest、package、versions、README、仓库插件登记表及相关测试。运行 `node --test plugins/<id>/main.test.cjs` 和 `pnpm validate`，按需运行相关回归及 `pnpm package -- <id>`。部署用 `pnpm deploy:vault -- <id>`，只重载目标插件。报告已知限制、验证范围和回退方式。

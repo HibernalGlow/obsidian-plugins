@@ -1,0 +1,10 @@
+{
+  "name": "@obsidian-plugins/workspace-performance",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": { "test": "node --test main.test.cjs" },
+  "obsidianPlugin": {
+    "id": "workspace-performance",
+    "assets": ["manifest.json", "main.js"]
+  }
+}
