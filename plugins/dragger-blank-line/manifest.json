@@ -1,0 +1,9 @@
+{
+  "id": "dragger-blank-line",
+  "name": "Dragger · 块前后插入空行",
+  "version": "1.2.0",
+  "minAppVersion": "1.15.1",
+  "description": "移到 Dragger 块图标时高亮对应块，并可点击上下短横线插入空行并定位光标。",
+  "author": "Local",
+  "isDesktopOnly": true
+}

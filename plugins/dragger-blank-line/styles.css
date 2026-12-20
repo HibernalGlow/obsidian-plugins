@@ -1,0 +1,87 @@
+.markdown-source-view.mod-cm6 .md-dragger-handle.dbl-anchor {
+  opacity: 1;
+}
+
+.markdown-source-view.mod-cm6 .cm-editor.d-root-editor .cm-line.dbl-hover-block:not(.md-dragger-drag-source) {
+  background: color-mix(in srgb, var(--interactive-accent) 8%, transparent);
+  box-shadow: inset 2px 0 0 0 color-mix(in srgb, var(--interactive-accent) 45%, transparent);
+}
+
+.markdown-source-view.mod-cm6 .cm-editor.d-root-editor .cm-line.dbl-hover-block-first:not(.md-dragger-drag-source) {
+  border-top-left-radius: var(--radius-s, 4px);
+  border-top-right-radius: var(--radius-s, 4px);
+}
+
+.markdown-source-view.mod-cm6 .cm-editor.d-root-editor .cm-line.dbl-hover-block-last:not(.md-dragger-drag-source) {
+  border-bottom-left-radius: var(--radius-s, 4px);
+  border-bottom-right-radius: var(--radius-s, 4px);
+}
+
+body.d-dragging .markdown-source-view.mod-cm6 .cm-editor.d-root-editor .cm-line.dbl-hover-block {
+  background: transparent;
+  box-shadow: none;
+}
+
+.markdown-source-view.mod-cm6 > .dbl-insert {
+  position: absolute;
+  z-index: 6;
+  pointer-events: none;
+  width: 0;
+}
+
+.markdown-source-view.mod-cm6 > .dbl-insert > button {
+  position: absolute;
+  left: -10px;
+  width: 20px;
+  height: 13px;
+  min-height: 0;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  color: var(--text-muted);
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.dbl-insert > [data-side="above"] { bottom: 100%; --dbl-y: calc(100% - 3px); }
+.dbl-insert > [data-side="below"] { top: 100%; --dbl-y: 3px; }
+
+.dbl-insert > button::before,
+.dbl-insert > button::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: var(--dbl-y);
+  transform: translate(-50%, -50%);
+  width: 10px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+.dbl-insert > button::after,
+.dbl-insert[data-active] > button::before { opacity: 0; }
+
+.dbl-insert[data-active] > [data-side="above"] { --dbl-y: calc(100% - 4px); }
+.dbl-insert[data-active] > [data-side="below"] { --dbl-y: 4px; }
+
+.dbl-insert[data-active="above"] > [data-side="above"]::before,
+.dbl-insert[data-active="below"] > [data-side="below"]::before {
+  opacity: 1;
+  width: 16px;
+  background: var(--text-normal);
+}
+
+.dbl-insert[data-active="above"] > [data-side="above"]::after,
+.dbl-insert[data-active="below"] > [data-side="below"]::after {
+  opacity: 1;
+  width: 2px;
+  height: 16px;
+  background: var(--text-normal);
+}

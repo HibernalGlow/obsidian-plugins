@@ -1,0 +1,9 @@
+{
+  "name": "@obsidian-plugins/editor-menu-groups",
+  "version": "1.0.0",
+  "private": true,
+  "obsidianPlugin": {
+    "id": "editor-menu-groups",
+    "assets": ["manifest.json", "main.js", "styles.css"]
+  }
+}

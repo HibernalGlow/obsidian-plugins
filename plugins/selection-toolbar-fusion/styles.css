@@ -1,0 +1,90 @@
+/* Both plugins keep their own elements and event targets. Only the shared
+   surface draws a background, divider and shadow. */
+.stf-surface {
+  position: fixed;
+  z-index: calc(var(--layer-popover) + 1);
+  pointer-events: none;
+  border-radius: 12px;
+  background: var(--background-primary);
+  box-shadow: 0 0 0 1px var(--background-modifier-border),
+              0 2px 4px rgb(0 0 0 / 6%), 0 5px 18px rgb(0 0 0 / 9%);
+}
+.stf-surface::after {
+  content: "";
+  position: absolute;
+  background: var(--background-modifier-border);
+  width: 1px;
+  inset-block: 9px;
+  left: var(--stf-divider);
+}
+.stf-surface.stf-stacked::after {
+  width: auto;
+  height: 1px;
+  inset: var(--stf-divider) 10px auto;
+}
+
+body #editingToolbarModalBar.stf-format,
+body > .true-recall-selection-toolbar-container.stf-recall {
+  position: fixed !important;
+  inset: var(--stf-y) auto auto var(--stf-x) !important;
+  margin: 0 !important;
+  transform: none !important;
+  z-index: calc(var(--layer-popover) + 2);
+}
+body #editingToolbarModalBar.stf-format {
+  /* Fusion can reveal the following bar before Editing Toolbar's mouseup
+     debounce, or wait for True Recall after Showing it. */
+  visibility: visible !important;
+  /* Keep dropdowns above the action row in narrow panes. */
+  z-index: calc(var(--layer-popover) + 3);
+  /* Reserve room for the three menu arrows in the 11-button preset. */
+  --stf-hit: clamp(24px, (var(--stf-limit) - 24px) / 11, 28px);
+}
+body #editingToolbarModalBar.stf-format,
+body > .stf-recall,
+body > .stf-recall > .true-recall-selection-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: max-content !important;
+  min-width: 0 !important;
+  max-width: var(--stf-limit) !important;
+  height: auto !important;
+  padding: 0 !important;
+  flex-wrap: wrap;
+  gap: 0;
+  border: none !important;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+body #editingToolbarModalBar.stf-pending {
+  visibility: hidden !important;
+}
+body #editingToolbarModalBar.stf-format > button:not(.editingToolbar-Divider-Line),
+body > .stf-recall .true-recall-st-btn {
+  flex: none;
+  margin: 0 !important;
+  min-width: var(--stf-hit, 28px) !important;
+  height: 28px !important;
+  padding: 4px !important;
+  border-radius: 7px;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-normal);
+}
+body > .stf-recall .true-recall-st-divider,
+body > .stf-recall .true-recall-st-btn:has(> .stf-icon) > span {
+  display: none;
+}
+body > .stf-recall .stf-icon {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.8;
+  pointer-events: none;
+}
+body #editingToolbarModalBar.stf-format > button:hover,
+body > .stf-recall .true-recall-st-btn:hover:not([aria-disabled="true"]) {
+  background: var(--background-modifier-hover) !important;
+}

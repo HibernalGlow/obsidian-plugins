@@ -1,0 +1,10 @@
+{
+  "id": "editor-menu-groups",
+  "name": "Editor Menu Groups",
+  "version": "1.0.0",
+  "minAppVersion": "1.13.0",
+  "description": "Group editor right-click menu items into collapsible submenus (Copy Link, Delete, More) without modifying other plugins.",
+  "author": "HibernalGlow",
+  "isDesktopOnly": true,
+  "authorUrl": "https://github.com/HibernalGlow"
+}

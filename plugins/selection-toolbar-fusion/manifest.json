@@ -1,0 +1,9 @@
+{
+  "id": "selection-toolbar-fusion",
+  "name": "选区工具栏融合",
+  "version": "1.0.1",
+  "minAppVersion": "1.15.1",
+  "description": "在 Markdown 编辑器中将 Editing Toolbar 的跟随栏与 True Recall 的选区操作合并显示。",
+  "author": "Local",
+  "isDesktopOnly": true
+}

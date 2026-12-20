@@ -1,0 +1,9 @@
+{
+  "name": "@obsidian-plugins/selection-toolbar-fusion",
+  "version": "1.0.1",
+  "private": true,
+  "obsidianPlugin": {
+    "id": "selection-toolbar-fusion",
+    "assets": ["manifest.json", "main.js", "styles.css"]
+  }
+}

@@ -1,0 +1,5 @@
+.menu-item.emg-folded,
+.menu-separator.emg-folded,
+.menu-group.emg-folded {
+  display: none !important;
+}
