@@ -1,0 +1,116 @@
+.canvas-wrapper.cpm-mode-pan,
+.canvas-wrapper.cpm-mode-pan .canvas-node:not(.is-editing),
+.canvas-wrapper.cpm-mode-pan .canvas-node:not(.is-editing) .canvas-node-content {
+  cursor: grab;
+}
+
+.canvas-wrapper.cpm-mode-pan.cpm-is-panning,
+.canvas-wrapper.cpm-mode-pan.cpm-is-panning * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+.canvas-wrapper.cpm-mode-pan .canvas-node.is-editing {
+  cursor: text;
+}
+
+.canvas-wrapper.cpm-mode-pan a {
+  cursor: pointer;
+}
+
+.canvas-wrapper.cpm-mode-pan .canvas-controls,
+.canvas-wrapper.cpm-mode-pan .canvas-card-menu,
+.canvas-wrapper.cpm-mode-pan .canvas-menu,
+.canvas-wrapper.cpm-mode-pan .miro-canvas-toolbar,
+.canvas-wrapper.cpm-mode-pan .miro-canvas-tools,
+.canvas-wrapper.cpm-mode-pan .cpm-toggle-group,
+.canvas-wrapper.cpm-mode-pan .cpm-dock-theme-group {
+  cursor: default;
+}
+
+/* 当平移/框选切换已融合到 Miro Canvas 工具栏首项时，隐藏原生重复的 select 按钮。 */
+.canvas-wrapper.cpm-has-integrated-mode .miro-canvas-tools button[data-tool="select"] {
+  display: none !important;
+}
+
+.cpm-toggle-group {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 25;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-m, 8px);
+  background-color: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  box-shadow: var(--shadow-s);
+  pointer-events: auto;
+}
+
+.cpm-toggle-group[hidden],
+.cpm-dock-theme-group[hidden],
+.cpm-toggle-btn[hidden] {
+  display: none !important;
+}
+
+.cpm-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s, 5px);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  box-shadow: none;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.cpm-toggle-btn:hover {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.cpm-toggle-btn:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
+}
+
+.cpm-mode-btn.is-active {
+  background-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.cpm-integrated-mode.is-active:hover {
+  background-color: var(--interactive-accent-hover, var(--interactive-accent));
+  color: var(--text-on-accent);
+}
+
+.cpm-dock-theme-group {
+  display: inline-flex;
+  align-items: center;
+}
+
+.cpm-theme-btn[data-theme="light"] {
+  color: var(--color-orange, #d97706);
+}
+
+.cpm-theme-btn[data-theme="dark"] {
+  color: var(--interactive-accent);
+}
+
+.cpm-toggle-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cpm-toggle-btn {
+    transition: none;
+  }
+}

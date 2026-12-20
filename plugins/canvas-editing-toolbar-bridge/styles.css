@@ -1,0 +1,4 @@
+/* 确保在 Canvas / Miro Canvas 视图中桥接显示的 Editing Toolbar 跟随栏位于白板控件之上 */
+.editingToolbarModalBar[data-toolbar-style="following"][data-cetb-active="true"] {
+  z-index: 60 !important;
+}

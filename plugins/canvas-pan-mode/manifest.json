@@ -1,0 +1,9 @@
+{
+  "id": "canvas-pan-mode",
+  "name": "Canvas Pan Mode",
+  "version": "1.2.1",
+  "minAppVersion": "1.5.0",
+  "description": "Adds a click-to-toggle Pan/Select button fused into Miro Canvas's toolbar (first slot) and a per-board theme cycle button in the bottom-right dock.",
+  "author": "HibernalGlow",
+  "isDesktopOnly": true
+}

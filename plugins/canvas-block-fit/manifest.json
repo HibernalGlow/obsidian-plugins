@@ -1,0 +1,9 @@
+{
+  "id": "canvas-block-fit",
+  "name": "精读白板自动排版",
+  "version": "1.0.0",
+  "minAppVersion": "1.15.1",
+  "description": "按正文字号和块内容自动调整拓扑精读分板的卡片高度、行距与分组框。",
+  "author": "Local",
+  "isDesktopOnly": true
+}

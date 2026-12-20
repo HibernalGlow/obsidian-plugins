@@ -1,0 +1,13 @@
+{
+  "name": "@obsidian-plugins/canvas-pan-mode",
+  "version": "1.2.1",
+  "private": true,
+  "obsidianPlugin": {
+    "id": "canvas-pan-mode",
+    "assets": [
+      "manifest.json",
+      "main.js",
+      "styles.css"
+    ]
+  }
+}

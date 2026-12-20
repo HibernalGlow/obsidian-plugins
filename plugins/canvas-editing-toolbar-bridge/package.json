@@ -1,0 +1,10 @@
+{
+  "name": "@hibernalglow/obsidian-canvas-editing-toolbar-bridge",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Bridges Obsidian Canvas text card and embedded iframe selections to Editing Toolbar's following toolbar.",
+  "main": "main.js",
+  "scripts": {
+    "test": "node --test main.test.cjs"
+  }
+}

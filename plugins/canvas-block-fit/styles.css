@@ -1,0 +1,68 @@
+/* Identical text box for live previews and offscreen Markdown. Miro normally
+   derives shape padding from node height, which feeds back into line wrapping. */
+.canvas-wrapper .canvas-node.cbf-card > .canvas-node-container > .canvas-node-content {
+  padding: 0 !important;
+  border: none !important;
+}
+
+.canvas-wrapper .cbf-card .markdown-preview-view,
+.canvas-wrapper .cbf-card .markdown-preview-view :is(.markdown-preview-sizer, p, li, blockquote, h2, h3) {
+  font-family: var(--font-text) !important;
+  font-size: var(--cbf-size, var(--font-text-size)) !important;
+  line-height: var(--cbf-leading, var(--line-height-normal)) !important;
+  letter-spacing: normal;
+}
+
+.canvas-wrapper .cbf-card .markdown-preview-view {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  padding: 12px 16px !important;
+  scrollbar-gutter: auto;
+  overflow-y: auto;
+}
+
+.canvas-wrapper .cbf-card .markdown-preview-view > :is(.markdown-preview-sizer, .markdown-preview-section) {
+  display: flow-root;
+  flex: none !important;
+  width: 100%;
+  max-width: none;
+  min-height: 0 !important;
+  height: auto !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+.canvas-wrapper .cbf-card .markdown-preview-view::before,
+.canvas-wrapper .cbf-card .markdown-preview-view::after,
+.canvas-wrapper .cbf-card .markdown-preview-sizer > :is(.mod-header, .mod-footer, .markdown-preview-pusher) {
+  display: none !important;
+}
+
+.canvas-wrapper .cbf-card .markdown-preview-view :is(p, h2, h3, ol, ul) {
+  margin-block: 0 !important;
+}
+
+/* MarkdownRenderer emits bare headings. The live embed wraps each one. */
+.canvas-wrapper .cbf-card .markdown-preview-sizer > :is(.el-h2, .el-h3) + .el-h3,
+.canvas-wrapper .cbf-card .markdown-preview-sizer > :is(h2, h3) + h3 {
+  margin-top: 0.5em !important;
+}
+
+.canvas-wrapper .cbf-measure {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+
+.canvas-wrapper .cbf-measure .markdown-preview-view {
+  position: static;
+  height: auto;
+}

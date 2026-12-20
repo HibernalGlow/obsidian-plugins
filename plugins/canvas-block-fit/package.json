@@ -1,0 +1,10 @@
+{
+  "name": "@obsidian-plugins/canvas-block-fit",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {"test": "node --test main.test.cjs"},
+  "obsidianPlugin": {
+    "id": "canvas-block-fit",
+    "assets": ["manifest.json", "main.js", "styles.css"]
+  }
+}

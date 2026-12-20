@@ -1,0 +1,9 @@
+{
+  "id": "canvas-editing-toolbar-bridge",
+  "name": "Canvas Editing Toolbar Bridge",
+  "version": "1.0.0",
+  "minAppVersion": "1.15.1",
+  "description": "Bridges text selections inside Obsidian Canvas text cards and embedded iframe editors to Editing Toolbar's following toolbar.",
+  "author": "HibernalGlow",
+  "isDesktopOnly": true
+}
