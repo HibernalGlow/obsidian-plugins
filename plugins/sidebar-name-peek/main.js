@@ -24,7 +24,9 @@ const adapters = [
       // Leave other badges and controls in view, even alongside a native tag.
       let tag;
       for (let el = label.nextElementSibling; el; el = el.nextElementSibling) {
-        if (el.matches(".qt-handle")) continue;
+        // Row-end buttons and the Quiet Tree grip stay in place and keep
+        // receiving pointer events; the overlay clears as soon as they are hit.
+        if (el.matches(".qt-handle") || el.matches("button")) continue;
         const ext = el.textContent?.trim().toLowerCase();
         if (tag || !el.matches("div.nav-file-tag") || el.childElementCount
           || el.matches(CONTROLS + ", [role], [tabindex], [draggable], [onclick]")

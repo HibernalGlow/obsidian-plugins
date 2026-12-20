@@ -189,3 +189,121 @@ test("switching files discards stale asynchronous matches and closing the panel 
   assert.equal(f.q.stats.scans,1);
   assert.equal(f.q.links.panels.size,0);
 });
+
+function indexed(texts) {
+  const v = vendor(texts.length), panel = v.make(), vault = v.b.app.vault;
+  const events = new Map(), reads = [];
+  vault.on = (name, fn) => { events.set(name, fn); return name; };
+  vault.offref = name => events.delete(name);
+  vault.cachedRead = async file => { reads.push(file.path); return texts[file.path]; };
+  for (const file of v.files) file.stat.size = texts[file.path].length * 3;
+  panel.target.basename = "民法";
+  panel.app = v.b.app;
+  panel.recheckUnlinked = async function(file) {
+    const text = await this.app.vault.cachedRead(file);
+    if (text.toLocaleLowerCase().includes(this.target.basename.trim().toLocaleLowerCase()))
+      this.unlinkedSources.set(file.path, file);
+  };
+  const visit = async (f, name) => {
+    panel.setTarget({ path: name + ".md", basename: name });
+    panel.refresh();
+    await f.tick(1100);
+    return [...panel.unlinkedSources.keys()];
+  };
+  return { ...v, panel, events, reads, visit, texts };
+}
+
+test("index is populated by native reads, negatives skipped across targets and changes invalidate", async () => {
+  const v = indexed(["民法", "Hello 👩‍🚀", "一二三", "A\n\n民法"]);
+  const f = await fixture(v);
+  f.layout();
+  await f.tick(1000);
+  assert.deepEqual(v.reads, ["0", "1", "2", "3"]);
+  assert.deepEqual([...v.panel.unlinkedSources.keys()], ["0", "3"]);
+  v.reads.length = 0;
+  assert.deepEqual(await v.visit(f, "  HELLO 👩‍🚀 "), ["1"]);
+  assert.deepEqual(v.reads, ["1"]);
+  assert.equal(f.q.stats.skipped, 3);
+  v.texts[2] = "民法典";
+  v.events.get("modify")(v.files[2]); // same size and mtime
+  assert.deepEqual(await v.visit(f, "民法"), ["0", "2", "3"]);
+  v.texts[0] = "修改";
+  v.files[0].stat.mtime++;
+  assert.deepEqual(await v.visit(f, "修改"), ["0"]);
+  v.events.get("rename")(v.files[1]);
+  v.events.get("delete")(v.files[0]);
+  assert.equal(f.q.links.index.entries.size, 2);
+  const index = f.q.links.index;
+  f.q.dispose();
+  assert.equal(v.events.size, 0);
+  assert.equal(index.bytes, 0);
+});
+
+test("in-flight changes and unload never publish old bitsets, native reads stay intact", async () => {
+  const v = indexed(["旧标题"]);
+  let release;
+  const vault = v.b.app.vault;
+  const read = vault.cachedRead = () => new Promise(resolve => { release = resolve; });
+  const f = await fixture(v);
+  f.layout();
+  const index = f.q.links.index;
+  const pending = index.read(v.files[0]);
+  v.events.get("modify")(v.files[0]);
+  release("旧标题");
+  assert.equal(await pending, "旧标题");
+  assert.equal(index.entries.size, 0);
+  const second = index.read(v.files[0]);
+  f.q.dispose();
+  release("旧标题");
+  await second;
+  assert.equal(index.entries.size, 0);
+  assert.equal(vault.cachedRead, read);
+});
+
+test("bitmap budget falls back to native matching and final render flushes sparse results", async () => {
+  const v = indexed(Array(100).fill("民法"));
+  let renders = 0, count = 0;
+  v.panel.render = function() { renders++; count = this.unlinkedSources.size; };
+  const f = await fixture(v);
+  f.layout();
+  f.q.links.index.bytes = 12 * 1024 * 1024;
+  await f.tick(1100);
+  assert.equal(v.reads.length, 100);
+  assert.equal(f.q.links.index.entries.size, 0);
+  assert.equal(count, 100);
+  assert.equal(renders, 2);
+  f.q.dispose();
+});
+
+test("case folding and arbitrary UTF-16 pairs keep every substring candidate", async () => {
+  const corpus = "🎓👩‍🚀ＡＢ甲乙abcdefİß \u0000\uffff";
+  const v = indexed([corpus]);
+  const f = await fixture(v);
+  f.layout();
+  await f.tick(1000);
+  const text = corpus.toLocaleLowerCase();
+  for (let i = 0; i < text.length - 1; i++) {
+    const name = text.slice(i, i + 2);
+    assert.deepEqual(await v.visit(f, name), ["0"]);
+  }
+  f.q.dispose();
+});
+
+test("partial listener setup is released and the ordinary scan still completes", async () => {
+  const v = indexed(["民法", "测试"]);
+  const on = v.b.app.vault.on;
+  v.b.app.vault.on = (type, fn) => {
+    if (type === "delete") throw Error("unavailable");
+    return on(type, fn);
+  };
+  const f = await fixture(v);
+  f.layout();
+  await f.tick(1100);
+  assert.equal(v.events.size, 0);
+  assert.equal(f.q.links.index.live, false);
+  assert.equal(f.q.stats.errors, 0);
+  assert.deepEqual([...v.panel.unlinkedSources.keys()], ["0"]);
+  assert.deepEqual(await v.visit(f, "测试"), ["1"]);
+  assert.equal(v.reads.length, 4);
+  f.q.dispose();
+});

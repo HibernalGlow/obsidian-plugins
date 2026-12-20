@@ -15,6 +15,7 @@ This repository is generated from the [obsidian-plugins monorepo](https://github
 - Hovering another row, using a control, scrolling, using the keyboard, dragging, or changing focus clears the overlay immediately.
 - The overlay shows text only. Icons, collapse arrows, drag handles, and menus stay with the original row. Pointing at a Quiet Tree drag handle restores the original row immediately.
 - Since 1.0.1, plain file extension tags such as CANVAS and BASE travel with the revealed edge of the name. The start of the name stays fixed. Hidden tags stay hidden.
+- Since 1.0.2, row-end action buttons such as the folder-note create button no longer push folder names into side placement. The name still expands from its original origin; moving the pointer onto the button clears the overlay and leaves the button usable.
 - Interactive tags, extra badges, and Folder Git action buttons keep their space. In those rows the full name opens beside the row. If the window is too narrow, the preview moves above or below the row.
 - Folder Git change rows show the file name and directory. Stash rows are ignored.
 - Respects the system "Reduce motion" setting.
@@ -49,6 +50,6 @@ Publishing uses `.github/workflows/publish-market-plugin.yml` on a `<plugin-id>@
 
 从 1.0.1 起，Canvas、Bases 等文件的原生扩展名标签随文件名末尾向右移动，展开和收回时文字起点固定。只读取与路径后缀匹配的纯文本标签，保留主题的字体、大小写和间距。主题隐藏的标签仍隐藏。
 
-浮层不接管点击或键盘焦点。图标、折叠箭头、拖拽和菜单仍由原行处理。指向 Quiet Tree 拖拽手柄会立即还原原行。有交互式标签、额外徽标或 Folder Git 操作按钮时，完整名称在行右侧显示。窗口右侧空间不足时移到行下方或上方。Folder Git 变更列表显示文件名和目录，不处理储藏记录。
+浮层不接管点击或键盘焦点。图标、折叠箭头、拖拽和菜单仍由原行处理。指向 Quiet Tree 拖拽手柄会立即还原原行。从 1.0.2 起，文件夹笔记创建按钮等行尾操作按钮不再把文件夹名称推到行右侧；名称仍从原位置展开，指针移到按钮上即清除浮层，按钮保持可点击。有交互式标签、额外徽标或 Folder Git 操作按钮时，完整名称在行右侧显示。窗口右侧空间不足时移到行下方或上方。Folder Git 变更列表显示文件名和目录，不处理储藏记录。
 
 首次部署后在第三方插件列表启用。设置页可分别关闭「文件列表」或「Folder Git 变更列表」。停用整个插件会移除浮层和监听，不修改笔记、原行、主题及其他插件配置。原生文件列表和 Folder Git 1.3.4 使用各自的 DOM 结构，均无第三方代码依赖；升级后若结构改变，先单独关闭对应适配。

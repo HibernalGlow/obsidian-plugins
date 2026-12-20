@@ -250,6 +250,56 @@ test("one title Emoji click opens the current file picker and unload releases it
   assert.deepEqual(calls, Array(2).fill("iconic:change-icon-current-file"));
 });
 
+test("tab note icon uses the classic picker, falls back to Iconic and cleans up", () => {
+  const { app, vault, mountWindow } = fixture();
+  const file = vault.get("Book.md");
+  const other = vault.get("Book");
+  const leaf = { tabHeaderInnerIconEl: {}, view: { file } };
+  app.workspace = { iterateAllLeaves(fn) { fn(leaf); } };
+  const calls = [], handlers = new Map();
+  const win = {
+    document: {
+      addEventListener: (type, fn) => { if (type === "click") handlers.set("doc", fn); },
+      removeEventListener: type => { if (type === "click") handlers.delete("doc"); },
+      querySelectorAll: () => []
+    },
+    addEventListener: (type, fn) => handlers.set(type, fn),
+    removeEventListener: type => handlers.delete(type)
+  };
+  let hooked = 0;
+  app.plugins.getPlugin = id => id === "siyuan-tree" ? {
+    iconEditorApi: { version: 1, open(target) {
+      assert.equal(target, file);
+      hooked++;
+      if (target === other) throw new Error("wrong target");
+      return true;
+    } }
+  } : null;
+  const dispose = mountWindow(app, {}, win, () => {});
+  const tabTarget = { closest: selector => selector === ".workspace-tab-header-inner-icon.iconic-icon"
+    ? leaf.tabHeaderInnerIconEl : null };
+  function click(options = {}) {
+    const event = { target: options.target ?? tabTarget, button: 0, detail: 1,
+      preventDefault() { this.prevented = true; }, stopPropagation() { this.stopped = true; }, ...options };
+    for (const fn of [...handlers.values()]) fn(event);
+    return !!event.stopped;
+  }
+  assert.ok(click());
+  assert.equal(hooked, 1);
+  assert.equal(calls.length, 0);
+  assert.equal(click({ metaKey: true }), false);
+  leaf.view.file = other;
+  assert.equal(click(), false);
+  leaf.view.file = file;
+  const api = app.plugins.getPlugin;
+  app.plugins.getPlugin = id => id === "siyuan-tree" ? { iconEditorApi: { version: 1, open() { throw new Error("broken"); } } } : api(id);
+  assert.equal(click(), false);
+  app.plugins.getPlugin = id => id === "siyuan-tree" ? { iconEditorApi: { version: 1, open() { return false; } } } : api(id);
+  assert.equal(click(), false);
+  dispose();
+  assert.equal(handlers.size, 0);
+});
+
 test("folder capture forwards only the linked Iconic button and removes the hook", () => {
   const { app, host, mountWindow } = fixture();
   const icon = {}, handlers = new Map(), documentHandlers = new Map();
@@ -286,4 +336,64 @@ test("a re-render after detaching Folder notes recovers the original folder icon
   api.getEnabledFolderNote = () => null;
   assert.equal(notes.read(linked).icon, "🌍");
   assert.ok(suggestions("").has("📚"));
+});
+
+function explorerFixture() {
+  const f = fixture();
+  const { host, manager, vault } = f;
+  const visits = [], native = [];
+  const element = path => ({ querySelector: () => ({ dataset: { path }, querySelector: () => null }) });
+  const roots = [element("Book"), element("missing"), element("a.canvas")];
+  const folder = vault.get("Book");
+  folder.children = [vault.get("note.md")];
+  host.defineFileItem = function(file, id, unloading) {
+    visits.push(id);
+    return { id, category: file.children ? "folder" : "file", color: "red",
+      items: file.children?.map(child => this.defineFileItem(child, child.path, unloading)) ?? null };
+  };
+  manager.containerEl = { findAll: () => roots };
+  manager.refreshIcons = function(unloading) { native.push(unloading); return "native"; };
+  manager.refreshChildIcons = function(files, elements, unloading) { this.last = files; return files; };
+  return { ...f, visits, native, element, folder };
+}
+
+test("explorer resolves only mounted paths, including late children, without touching the folder", () => {
+  const { manager, mount, dispose, folder, visits, native, element } = explorerFixture();
+  const original = manager.refreshIcons;
+  mount();
+  manager.refreshIcons();
+  assert.deepEqual(visits, ["Book", "a.canvas"]);
+  assert.equal(folder.children.length, 1);
+  const book = manager.last[0];
+  assert.equal(book.icon, "📚");
+  assert.equal(book.color, "red");
+  assert.equal(manager.last[1].items, null);
+  const branch = manager.refreshChildIcons(book.items, [element("note.md")]);
+  assert.equal(branch[0].icon, "📚");
+  assert.deepEqual(visits, ["Book", "a.canvas", "note.md"]);
+  assert.equal(manager.refreshIcons(true), "native");
+  assert.deepEqual(native, [true]);
+  dispose();
+  assert.equal(manager.refreshIcons, original);
+});
+
+test("unexpected tree types fall back once, missing methods and later wrappers stay native", () => {
+  const { manager, host, mount, dispose, native } = explorerFixture();
+  host.defineFileItem = function(file, id, unloading) { return { id }; };
+  mount();
+  manager.refreshIcons();
+  manager.refreshIcons();
+  assert.deepEqual(native, [undefined, undefined]);
+  dispose();
+  delete host.defineFileItem;
+  const original = manager.refreshIcons;
+  mount();
+  assert.equal(manager.refreshIcons, original);
+  dispose();
+  host.defineFileItem = function(file, id, unloading) { throw Error("unused"); };
+  mount();
+  const prior = manager.refreshIcons;
+  manager.refreshIcons = () => prior.call(manager);
+  dispose();
+  assert.equal(manager.refreshIcons(), "native");
 });

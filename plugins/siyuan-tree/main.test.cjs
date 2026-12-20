@@ -482,6 +482,30 @@ test("desktop loads the title picker, opens it for the active note and respects 
   off.dispose();
 });
 
+test("Iconic tab API opens the classic picker only for live Markdown notes", async () => {
+  const { p, note, files, panels, dispose } = await fixture();
+  assert.equal(p.iconEditorApi.version, 1);
+  const canvas = new note.constructor("a.canvas");
+  canvas.extension = "canvas";
+  files.set("a.canvas", canvas);
+  const protectedNote = new note.constructor("assets/x.md");
+  files.set("assets/x.md", protectedNote);
+  for (const file of [files.get("Book"), canvas, protectedNote, new note.constructor("Book/Note.md")])
+    assert.equal(p.iconEditorApi.open(file), false);
+  assert.equal(panels.length, 0);
+  assert.equal(p.iconEditorApi.open(note), true);
+  assert.equal(panels.length, 1);
+  assert.equal(panels[0].file, note);
+  assert.equal(p.iconEditorApi.open(note), true);
+  assert.equal(panels.length, 1);
+  panels[0].close();
+  assert.equal(p.iconEditorApi.open(note), true);
+  assert.equal(panels.length, 2);
+  dispose();
+  assert.equal(p.iconEditorApi, undefined);
+  assert.equal(panels[1].modalEl.isConnected, false);
+});
+
 test("Iconic owns the explorer, while title Emoji still use the classic picker", async () => {
   const { p, note, row, roots, titleClicks, panels, dispose } = await fixture();
   let iconic = {};

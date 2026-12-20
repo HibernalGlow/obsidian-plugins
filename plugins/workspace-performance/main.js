@@ -87,6 +87,86 @@ function trackChart(view, stats) {
   };
 }
 
+// Better Backlinks 1.8.0 first requires text.toLocaleLowerCase().includes(
+// basename.trim().toLocaleLowerCase()). A missing adjacent pair therefore
+// rules out a match. Collisions only cost an extra native check.
+function pairBits(text, bits, add) {
+  const mask = bits.length * 32 - 1;
+  for (let i = 1; i < text.length; i++) {
+    const pair = (text.charCodeAt(i - 1) << 16) | text.charCodeAt(i);
+    const hash = Math.imul(pair ^ (pair >>> 13), 0x9e3779b1);
+    const a = hash & mask, b = (hash >>> 16) & mask;
+    if (add) {
+      bits[a >>> 5] |= 1 << (a & 31);
+      bits[b >>> 5] |= 1 << (b & 31);
+    } else if (!(bits[a >>> 5] & (1 << (a & 31))) ||
+               !(bits[b >>> 5] & (1 << (b & 31)))) return false;
+  }
+  return true;
+}
+
+class MentionIndex {
+  constructor(vault) {
+    this.vault = vault;
+    this.entries = new Map();
+    this.bytes = this.revision = 0;
+    this.refs = [];
+    this.live = true;
+    const invalidate = file => {
+      this.revision++;
+      const entry = this.entries.get(file);
+      if (entry) {
+        this.bytes -= entry.bits.byteLength;
+        this.entries.delete(file);
+      }
+    };
+    try {
+      for (const type of ["modify", "rename", "delete", "create"])
+        this.refs.push(vault.on(type, invalidate));
+    } catch {
+      this.dispose();
+      warn("无法监听文件变化，未链接提及将逐篇检查");
+    }
+  }
+
+  has(file) {
+    const entry = this.entries.get(file);
+    if (entry && entry.mtime === file.stat.mtime && entry.size === file.stat.size &&
+        entry.path === file.path) return entry.bits;
+  }
+
+  async read(file) {
+    const { path, stat: { mtime, size } } = file;
+    const revision = this.revision;
+    const text = await this.vault.cachedRead(file);
+    if (!this.live || revision !== this.revision || this.has(file) || file.path !== path ||
+        file.stat.mtime !== mtime || file.stat.size !== size || typeof text !== "string") return text;
+    const bytes = Math.min(8192, Math.max(256, 2 ** Math.ceil(Math.log2(size / 8))));
+    const prev = this.entries.get(file);
+    const next = this.bytes - (prev?.bits.byteLength ?? 0) + bytes;
+    if (next <= 12 * 1024 * 1024) {
+      try {
+        const bits = new Uint32Array(bytes / 4);
+        pairBits(text.toLocaleLowerCase(), bits, true);
+        this.entries.set(file, { path, mtime, size, bits });
+        this.bytes = next;
+      } catch {
+        this.dispose();
+        warn("未链接提及索引不可用，已恢复逐篇检查");
+      }
+    }
+    return text;
+  }
+
+  dispose() {
+    this.live = false;
+    for (const ref of this.refs) this.vault.offref(ref);
+    this.refs.length = 0;
+    this.entries.clear();
+    this.bytes = 0;
+  }
+}
+
 class Backlinks {
   constructor(plugin, stats) {
     this.plugin = plugin;
@@ -100,6 +180,9 @@ class Backlinks {
       return result;
     });
     this.sync();
+    const vault = plugin.app.vault;
+    if (["on", "offref", "cachedRead"].every(k => typeof vault[k] === "function"))
+      this.index = new MentionIndex(vault);
   }
 
   sync() {
@@ -184,11 +267,27 @@ class Backlinks {
     probe.target = file;
     probe.unlinkedSources = new Map();
     probe.render = () => {};
+    const index = this.index?.live ? this.index : undefined;
+    const query = file.basename?.trim().toLocaleLowerCase();
+    if (index && query?.length >= 2) {
+      // Only the isolated scan sees this read adapter. Other plugins, live
+      // change events, previews and the vault itself keep their own methods.
+      const app = this.plugin.app;
+      const vault = Object.create(app.vault, { cachedRead: { value: note => index.read(note) } });
+      Object.defineProperty(probe, "app", { value: Object.create(app, { vault: { value: vault } }) });
+    }
     this.stats.scans++;
-    let cursor = 0;
+    let cursor = 0, lastRender, dirty = false;
     const batch = async () => {
       if (!alive()) return;
-      const items = files.slice(cursor, cursor += 32);
+      const items = [], limit = Math.min(files.length, cursor + 512);
+      while (cursor < limit && items.length < 32) {
+        const note = files[cursor++];
+        const bits = query?.length >= 2 && index?.has(note);
+        if (bits && !pairBits(query, bits, false)) {
+          this.stats.skipped = (this.stats.skipped ?? 0) + 1;
+        } else items.push(note);
+      }
       await Promise.all(items.map(async note => {
         const path = note.path, mtime = note.stat.mtime;
         try {
@@ -205,11 +304,17 @@ class Backlinks {
         for (const panel of panels) {
           if (!panel._loaded || panel.target !== file || panel.scanKey !== key) continue;
           for (const [path, match] of probe.unlinkedSources) panel.unlinkedSources.set(path, match);
-          panel.render();
+          dirty = true;
         }
         probe.unlinkedSources.clear();
       }
-      if (cursor < files.length) job.timer = setTimeout(() => batch().catch(warn), 12);
+      if (dirty && (lastRender == null || Date.now() - lastRender >= 120 || cursor >= files.length)) {
+        for (const panel of panels)
+          if (panel._loaded && panel.target === file && panel.scanKey === key) panel.render();
+        lastRender = Date.now();
+        dirty = false;
+      }
+      if (cursor < files.length) job.timer = setTimeout(() => batch().catch(warn), 8);
       else {
         job.timer = undefined;
         this.stats.completed++;
@@ -219,6 +324,7 @@ class Backlinks {
   }
 
   dispose() {
+    this.index?.dispose();
     this.restore();
     for (const [panel, cleanup] of this.panels) {
       cleanup();
@@ -254,7 +360,7 @@ class Settings extends PluginSettingTab {
 module.exports = class WorkspacePerformance extends Plugin {
   async onload() {
     this.settings = { ...defaults, ...await this.loadData() };
-    this.stats = { index: "由 Obsidian 管理", paused: 0, scans: 0, shared: 0, completed: 0, errors: 0 };
+    this.stats = { index: "由 Obsidian 管理", paused: 0, scans: 0, shared: 0, completed: 0, errors: 0, skipped: 0 };
     this.charts = new Map();
     this.running = true;
     if (this.settings.stagger) this.flush = staggerIndex(this.app, this.stats);
@@ -311,6 +417,7 @@ module.exports = class WorkspacePerformance extends Plugin {
 
   status() {
     const s = this.stats;
-    return `FakeLink ${s.index}。暂停 ${s.paused} 个统计页。反向链接${this.links ? "已接入" : "未接入"}，已完成 ${s.completed}/${s.scans} 次扫描，共享 ${s.shared} 次，读取异常 ${s.errors} 次。`;
+    const mb = ((this.links?.index?.bytes ?? 0) / 1048576).toFixed(1);
+    return `FakeLink ${s.index}。暂停 ${s.paused} 个统计页。反向链接${this.links ? "已接入" : "未接入"}，已完成 ${s.completed}/${s.scans} 次扫描，共享 ${s.shared} 次，跳过 ${s.skipped} 次检查，索引 ${mb} MiB，读取异常 ${s.errors} 次。`;
   }
 };

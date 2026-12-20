@@ -30,21 +30,26 @@ function titleEmojiTarget(app, event) {
   return {file, raw};
 }
 
+function openClassicEditor(plugin, file, raw, stillLinked) {
+  if (plugin.iconEditorDialog?.modalEl?.isConnected) return true;
+  const editor = new IconEditor(plugin, file, raw, stillLinked);
+  plugin.iconEditorDialog = editor;
+  editor.onClose = () => { if (plugin.iconEditorDialog === editor) plugin.iconEditorDialog = null; };
+  editor.open();
+  return true;
+}
+
 function mountTitleEmoji(plugin, root) {
-  let dialog;
   function tap(event) {
     try {
       const target = titleEmojiTarget(plugin.app, event);
       if (!target) return false;
-      if (dialog?.modalEl?.isConnected) return true;
-      const editor = new IconEditor(plugin, target.file, target.raw);
-      dialog = editor;
-      editor.onClose = () => { if (dialog === editor) dialog = null; };
-      editor.open();
+      openClassicEditor(plugin, target.file, target.raw);
       event.preventDefault();
       event.stopPropagation();
       return true;
     } catch (error) {
+      const dialog = plugin.iconEditorDialog;
       dialog?.close();
       console.warn('[siyuan-tree] title Emoji panel unavailable', error);
     }
@@ -56,8 +61,8 @@ function mountTitleEmoji(plugin, root) {
   return () => {
     if (plugin.titleEmojiApi?.open === tap) delete plugin.titleEmojiApi;
     root.removeEventListener('click', tap, true);
-    if (dialog?.modalEl?.isConnected) dialog.close();
-    dialog = null;
+    if (plugin.iconEditorDialog?.modalEl?.isConnected) plugin.iconEditorDialog.close();
+    plugin.iconEditorDialog = null;
   };
 }
 
@@ -344,6 +349,24 @@ module.exports = class SiYuanTree extends Plugin {
     if (this.config.titleEmoji !== false && root?.addEventListener && root.removeEventListener) {
       this.register(mountTitleEmoji(this, root));
     }
+    // Public v1 adapter for Iconic-frontmatter entry points such as tab icons.
+    const editorApi = {
+      version: 1,
+      open: file => {
+        if (!(file instanceof TFile) || file.extension !== 'md' || protectedPath(file.path) ||
+            this.app.vault.getAbstractFileByPath(file.path) !== file) return false;
+        try { return openClassicEditor(this, file, this.iconValue(file)); }
+        catch (error) {
+          this.iconEditorDialog?.close();
+          console.warn('[siyuan-tree] classic icon panel unavailable', error);
+          return false;
+        }
+      }
+    };
+    this.iconEditorApi = editorApi;
+    this.register(() => {
+      if (this.iconEditorApi === editorApi) delete this.iconEditorApi;
+    });
     this.books = this.config.notebooks || {};
     this.folders = this.config.folders || {};
     this.pending = Promise.resolve();

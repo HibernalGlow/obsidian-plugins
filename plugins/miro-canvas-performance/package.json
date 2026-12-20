@@ -1,11 +1,11 @@
 {
   "name": "@obsidian-plugins/miro-canvas-performance",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
-  "description": "Miro Canvas 连线绘制与样式刷新优化",
+  "description": "Miro Canvas 连线绘制、缩放、样式刷新和标签读取优化",
   "scripts": {"test": "node --test main.test.cjs"},
   "obsidianPlugin": {
     "id": "miro-canvas-performance",
-    "assets": ["manifest.json", "main.js"]
+    "assets": ["manifest.json", "main.js", "styles.css"]
   }
 }

@@ -1,7 +1,7 @@
 {
   "id": "iconic-frontmatter",
   "name": "Iconic Frontmatter",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "minAppVersion": "1.15.1",
   "description": "Make Iconic read and write the icon property on Markdown notes, with folder notes, title clicks, and Chinese emoji search.",
   "author": "HibernalGlow",

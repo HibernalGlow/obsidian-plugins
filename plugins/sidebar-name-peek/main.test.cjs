@@ -94,6 +94,15 @@ async function fixture() {
   };
 }
 
+function withRowButton(tree) {
+  tree.label.textContent = "Miro Canvas - Getting started examples";
+  tree.row.dataset.path = "Project/" + tree.label.textContent;
+  const handle = { matches: selector => selector.includes(".qt-handle") };
+  const button = { matches: selector => selector === "button", nextElementSibling: handle };
+  tree.label.nextElementSibling = button;
+  return { button, handle };
+}
+
 function withExtension(tree, ext = "canvas") {
   tree.label.textContent = "开题报告精读";
   tree.row.dataset.path = tree.label.textContent + "." + ext;
@@ -102,7 +111,7 @@ function withExtension(tree, ext = "canvas") {
     textContent: ext, childElementCount: 0, nextElementSibling: handle,
     computed: { textTransform: "uppercase", padding: "0px 4px", font: "600 9px sans-serif" },
     matches(selector) {
-      return selector === "div.nav-file-tag" || (this.button && selector.includes("button"));
+      return selector === "div.nav-file-tag" || (this.button && selector !== "button" && selector.includes("button"));
     },
     getBoundingClientRect: () => ({ left: 193, width: 46, height: 14 }),
   };
@@ -150,6 +159,21 @@ test("other plain extensions follow the name and entering Quiet Tree's handle im
   tree.over();
   assert.equal(peek(), undefined);
   assert.equal(timers.size, 0);
+});
+
+test("folder rows with a trailing action button expand in place and keep the button", async () => {
+  const { tree, peek, flush, win } = await fixture();
+  const { button, handle } = withRowButton(tree);
+  win.reduced = true;
+  tree.over(); flush();
+  const p = peek();
+  assert.equal(p.style.left, "98px");
+  assert.equal(p.textContent, tree.label.textContent);
+  assert.equal(p.children.length, 0);
+  assert.equal(tree.label.nextElementSibling, button);
+  assert.equal(button.nextElementSibling, handle);
+  tree.root.button = true;
+  tree.over(); assert.equal(peek(), undefined);
 });
 
 test("unknown badges, extra controls and interactive extension tags still trigger side placement", async () => {

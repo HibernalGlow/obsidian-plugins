@@ -3,9 +3,10 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const source = fs.readFileSync(require.resolve("./main.js"), "utf8");
 
-function fixture() {
-  const calls = [], warnings = [], notices = [], cleanup = [];
+async function fixture(options = {}) {
+  const calls = [], warnings = [], notices = [], cleanup = [], tabs = [], saved = [];
   const timers = new Set(), frames = new Set(), events = new Map(), files = new Map();
+  const data = options.data ?? (options.showTopLevelFolders ? { showTopLevelFolders: true } : null);
   class TFolder {
     constructor(path) {
       this.path = path;
@@ -16,6 +17,24 @@ function fixture() {
   class Plugin {
     register(cb) { cleanup.push(cb); }
     registerEvent(cb) { cleanup.push(cb); }
+    async loadData() { return data; }
+    async saveData(value) { saved.push(value); }
+    addSettingTab(tab) { tabs.push(tab); }
+  }
+  const settings = [];
+  class Setting {
+    constructor(containerEl) { this.containerEl = containerEl; this.record = {}; settings.push(this.record); }
+    setName(name) { this.record.name = name; return this; }
+    setDesc(desc) { this.record.desc = desc; return this; }
+    addToggle(cb) {
+      const toggle = {
+        setValue(value) { this.record.value = value; return this; },
+        onChange(fn) { this.record.onChange = fn; return this; }
+      };
+      toggle.record = this.record;
+      cb(toggle);
+      return this;
+    }
   }
   const fn = {
     settings: { folderNoteType: ".md", storageLocation: "parentFolder",
@@ -26,8 +45,9 @@ function fixture() {
     createNoteAndMark(path) { calls.push(path); }
   };
   const load = new Function("module", "require", "console", "requestAnimationFrame", "cancelAnimationFrame",
-    "setTimeout", "clearTimeout", source + "\nreturn {Button:module.exports,affectsRows,excluded};");
-  const lib = load({}, () => ({ TFolder, Plugin, Notice: class { constructor(n) { notices.push(n); } },
+    "setTimeout", "clearTimeout", source + "\nreturn {Button:module.exports,affectsRows,excluded,DEFAULT_SETTINGS,normalizeSettings};");
+  const lib = load({}, () => ({ TFolder, Plugin, PluginSettingTab: class { constructor(app, plugin) { this.app = app; this.plugin = plugin; this.containerEl = { empty() {} }; } },
+    Setting, Notice: class { constructor(n) { notices.push(n); } },
     setIcon: (el, name) => { el.icon = name; } }), { warn: msg => warnings.push(msg) },
     cb => { frames.add(cb); return cb; }, cb => frames.delete(cb),
     cb => { timers.add(cb); return cb; }, cb => timers.delete(cb));
@@ -80,14 +100,36 @@ function fixture() {
   const primary = explorer();
   const instance = new lib.Button();
   instance.app = app;
-  instance.onload();
+  const ready = instance.onload();
   const stop = () => { while (cleanup.length) cleanup.pop()(); };
+  await ready;
   return { ...primary, ...lib, app, instance, fn, explorer, calls, notices, warnings, timers, files,
-    frames, leaves, emit, flush, stop };
+    frames, leaves, emit, flush, stop, tabs, saved, settings };
 }
 
-test("creates once at the clicked folder, then removes the action on all mounted copies", () => {
-  const f = fixture(), second = f.explorer();
+test("top-level folders are skipped by default and the setting can show them", async () => {
+  const f = await fixture();
+  const top = f.addRow("Book"), nested = f.addRow("Book/Topic");
+  f.flush();
+  assert.ok(!top.button && nested.button);
+  assert.equal(f.tabs.length, 1);
+  f.tabs[0].display();
+  const toggle = f.settings.at(-1);
+  assert.match(toggle.name, /顶层文件夹/);
+  assert.equal(toggle.value, false);
+  await toggle.onChange(true);
+  f.flush();
+  assert.deepEqual(f.saved, [{ showTopLevelFolders: true }]);
+  assert.ok(top.button && nested.button);
+  await toggle.onChange(false);
+  f.flush();
+  assert.ok(!top.button && nested.button);
+  assert.deepEqual(f.normalizeSettings({ showTopLevelFolders: "yes" }), { showTopLevelFolders: false });
+  f.stop();
+});
+
+test("creates once at the clicked folder, then removes the action on all mounted copies", async () => {
+  const f = await fixture(), second = f.explorer();
   const row = f.addRow("Book/Topic"), other = second.addRow("Book/Topic");
   f.addRow("Other");
   f.flush();
@@ -104,8 +146,8 @@ test("creates once at the clicked folder, then removes the action on all mounted
   assert.equal(f.timers.size, 0);
 });
 
-test("linked, detached, excluded, editing, protected and root folders stay untouched", () => {
-  const f = fixture();
+test("linked, detached, excluded, editing, protected and root folders stay untouched", async () => {
+  const f = await fixture();
   f.fn.settings.excludeFolders = [{ path:"Book/Detached", detached:true },
     { path:"Book/Off", subFolders:true }, { type:"pattern", string:"tmp*", includeSubfolders:true },
     { type:"pattern", string:"{regex} ^skip[0-9]" }];
@@ -120,8 +162,8 @@ test("linked, detached, excluded, editing, protected and root folders stay untou
   assert.ok(normal.button);
 });
 
-test("fail closed on missing dependencies, incompatible adapters, invalid paths or API errors", () => {
-  const f = fixture(), row = f.addRow("Book");
+test("fail closed on missing dependencies, incompatible adapters, invalid paths or API errors", async () => {
+  const f = await fixture({ showTopLevelFolders: true }), row = f.addRow("Book");
   f.app.fn = null;
   f.flush();
   assert.ok(!row.button);
@@ -141,8 +183,8 @@ test("fail closed on missing dependencies, incompatible adapters, invalid paths 
   assert.deepEqual(f.calls, []);
 });
 
-test("checks the correct destination for custom folder names and case collisions", () => {
-  const f = fixture(), row = f.addRow("Book/Topic");
+test("checks the correct destination for custom folder names and case collisions", async () => {
+  const f = await fixture(), row = f.addRow("Book/Topic");
   f.fn.settings.storageLocation = "insideFolder";
   f.fn.settings.folderNoteName = "index";
   f.app.vault.getAbstractFileByPathInsensitive = path => path === "Book/Topic/index.md" ? {} : null;
@@ -153,8 +195,8 @@ test("checks the correct destination for custom folder names and case collisions
   assert.ok(row.button);
 });
 
-test("the title, arrow and grip stay native, modified clicks and key repeat do not create", () => {
-  const f = fixture(), row = f.addRow("Book/Topic");
+test("the title, arrow and grip stay native, modified clicks and key repeat do not create", async () => {
+  const f = await fixture(), row = f.addRow("Book/Topic");
   f.flush();
   for (const cls of ["nav-folder-title-content", "collapse-icon", "qt-handle", "iconic-icon"])
     assert.ok(!f.send({ className:cls, closest: () => null }).stopped);
@@ -167,8 +209,8 @@ test("the title, arrow and grip stay native, modified clicks and key repeat do n
   assert.deepEqual(f.calls, ["Book/Topic"]);
 });
 
-test("rechecks exclusions, link changes and recycled paths even before the next frame", () => {
-  const f = fixture(), row = f.addRow("Book");
+test("rechecks exclusions, link changes and recycled paths even before the next frame", async () => {
+  const f = await fixture({ showTopLevelFolders: true }), row = f.addRow("Book");
   f.addRow("Other");
   f.flush();
   f.fn.settings.excludeFolders.push({path:"Book"});
@@ -183,8 +225,8 @@ test("rechecks exclusions, link changes and recycled paths even before the next 
   assert.match(row.button["aria-label"], /Other/);
 });
 
-test("a failed call releases the lock and keeps other folders usable", () => {
-  const f = fixture(), row = f.addRow("Book");
+test("a failed call releases the lock and keeps other folders usable", async () => {
+  const f = await fixture({ showTopLevelFolders: true }), row = f.addRow("Book");
   f.flush();
   const saved = f.fn.createNoteAndMark;
   f.fn.createNoteAndMark = path => { throw Error(path); };
@@ -196,8 +238,8 @@ test("a failed call releases the lock and keeps other folders usable", () => {
   assert.deepEqual(f.calls, ["Book"]);
 });
 
-test("filters selection mutations, coalesces events, cleans replaced roots and unloads", () => {
-  const f = fixture(), row = f.addRow("Book");
+test("filters selection mutations, coalesces events, cleans replaced roots and unloads", async () => {
+  const f = await fixture({ showTopLevelFolders: true }), row = f.addRow("Book");
   f.flush();
   const observer = f.root.observer;
   observer.cb([{type:"attributes", attributeName:"class", oldValue:"has-focus", target:row}]);

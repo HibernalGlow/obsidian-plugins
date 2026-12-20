@@ -11,16 +11,19 @@ class Plugin {
   loadData() { return this.data; }
 }
 
-const context = {
-  module: {},
-  require(name) {
-    assert.equal(name, "obsidian");
-    return { Plugin, PluginSettingTab: class {} };
-  },
-  console: { warn() {} },
-};
-vm.runInNewContext(fs.readFileSync(require.resolve("./main.js"), "utf8"), context);
-const PerformancePlugin = context.module.exports;
+function buildPlugin(apiVersion = "1.15.1", isDesktopApp = true) {
+  const context = {
+    module: {},
+    require(name) {
+      assert.equal(name, "obsidian");
+      return { Plugin, PluginSettingTab: class {}, Platform: { isDesktopApp }, apiVersion };
+    },
+    console: { warn() {} },
+  };
+  vm.runInNewContext(fs.readFileSync(require.resolve("./main.js"), "utf8"), context);
+  return context.module.exports;
+}
+const PerformancePlugin = buildPlugin();
 
 function vendor(m1Session = null) {
   return {
@@ -34,8 +37,8 @@ function vendor(m1Session = null) {
   };
 }
 
-async function load(miro, data) {
-  const plugin = new PerformancePlugin();
+async function load(miro, data, Implementation = PerformancePlugin) {
+  const plugin = new Implementation();
   const events = {};
   const on = (key, fn) => { events[key] = fn; };
   plugin.app = {
@@ -218,5 +221,244 @@ test("missing session access and a failing stylesheet refresh leave vendor funct
   const { plugin } = await load(miro);
   assert.equal(miro.canvasSnippets.getEntries, original);
   assert.equal(plugin.stats.attached, false);
+  plugin.cleanup();
+});
+
+function zoomSession() {
+  const classes = new Set(["miro-canvas-root"]);
+  const root = { classList: { add: c => classes.add(c), remove: c => classes.delete(c) } };
+  return { root, classes, view: { canvas: { wrapperEl: root } } };
+}
+
+test("zoom scope follows the Miro root, survives toggles and leaves no classes on unload", async () => {
+  const first = zoomSession(), second = zoomSession(), miro = vendor(first);
+  const { plugin } = await load(miro, { lines: false, background: false });
+  const css = fs.readFileSync(require.resolve("./styles.css"), "utf8");
+  const key = "mcp-limit-zoom-inheritance";
+  assert.ok(first.classes.has(key));
+  assert.match(plugin.status(), /已限制缩放/);
+  assert.ok(css.includes("." + key));
+  plugin.sync();
+  miro.m1Session = second;
+  assert.deepEqual([...first.classes], ["miro-canvas-root"]);
+  assert.ok(second.classes.has(key));
+  plugin.settings.zoom = false;
+  plugin.sync();
+  assert.equal(plugin.stats.zoom, false);
+  assert.equal(plugin.stopSession, null);
+  assert.deepEqual([...second.classes], ["miro-canvas-root"]);
+  plugin.settings.zoom = true;
+  plugin.sync();
+  assert.ok(second.classes.has(key));
+  plugin.cleanup();
+  assert.deepEqual([...second.classes], ["miro-canvas-root"]);
+});
+
+test("unverified hosts, mismatched roots and unavailable CSS scope bypass zoom independently", async () => {
+  for (const Implementation of [buildPlugin("1.16.0"), buildPlugin("1.15.1", false)]) {
+    const session = zoomSession();
+    const { plugin } = await load(vendor(session), {}, Implementation);
+    assert.equal(session.classes.size, 1);
+    assert.equal(plugin.stats.zoom, false);
+    plugin.cleanup();
+  }
+  const initial = zoomSession();
+  initial.view.canvas.wrapperEl = {};
+  const miro = vendor(initial);
+  const { plugin } = await load(miro);
+  assert.equal(initial.classes.size, 1);
+  const broken = zoomSession();
+  broken.root.classList.add = () => { throw Error("unavailable"); };
+  broken.pollRefresh = () => {};
+  miro.m1Session = broken;
+  assert.equal(plugin.stats.zoom, false);
+  assert.equal(plugin.stats.polling, true);
+  plugin.cleanup();
+});
+
+async function tagFixture(prepare = () => {}, Implementation = PerformancePlugin) {
+  const listeners = new Map(), frames = new Map();
+  let cursor = 0;
+  const win = {
+    requestAnimationFrame(fn) { frames.set(++cursor, fn); return cursor; },
+    cancelAnimationFrame(id) { frames.delete(id); },
+  };
+  const visibility = new Set();
+  const root = { isConnected: true, ownerDocument: {
+    defaultView: win, hidden: false,
+    addEventListener(name, fn) { assert.equal(name, "visibilitychange"); visibility.add(fn); },
+    removeEventListener(name, fn) { assert.equal(name, "visibilitychange"); visibility.delete(fn); },
+  } };
+  const view = { file: {}, canvas: { wrapperEl: root }, getViewType: () => "canvas" };
+  const miro = vendor({ view, root });
+  class Iconic {
+    constructor() {
+      this.manifest = { version: "1.1.11" };
+      this.calls = 0;
+      this.names = ["#one", "#two"];
+      this.icon = "moon";
+    }
+    defineTagItem([name], plain) { return { name, icon: plain ? null : this.icon }; }
+    getTagItems(plain) {
+      this.calls++;
+      return this.names.map(name => this.defineTagItem([name], plain));
+    }
+  }
+  const source = {
+    on(key, fn) { listeners.set(key, fn); return key; },
+    offref(key) { listeners.delete(key); },
+  };
+  const iconic = new Iconic(), plugin = new Implementation();
+  const instances = { "miro-canvas": miro, iconic };
+  plugin.app = {
+    metadataCache: source, vault: source,
+    workspace: { activeLeaf: { view }, on() {}, onLayoutReady() {} },
+    plugins: { getPlugin: id => instances[id], on() {} },
+  };
+  prepare({ instances, iconic, plugin });
+  await plugin.onload();
+  return { plugin, miro, view, root, listeners, frames, iconic, instances, Iconic, visibility };
+}
+
+test("70 tag requests share one enumeration per frame with independent, fresh Iconic items", async () => {
+  const { iconic, plugin, frames } = await tagFixture();
+  const first = iconic.getTagItems();
+  first[0].name = "mutated";
+  first.pop();
+  iconic.icon = "sun";
+  for (let i = 1; i < 70; i++) {
+    const current = iconic.getTagItems();
+    assert.equal(current.length, 2);
+    assert.equal(current[0].name, "#one");
+    assert.equal(current[0].icon, "sun");
+    current[0].icon = null;
+  }
+  assert.equal(iconic.calls, 1);
+  assert.equal(plugin.stats.tagHits, 69);
+  assert.equal(frames.size, 1);
+  frames.forEach(fn => fn());
+  frames.clear();
+  iconic.getTagItems();
+  assert.equal(iconic.calls, 2);
+  plugin.cleanup();
+  assert.equal(frames.size, 0);
+});
+
+test("invalidate names on cache events, rename, file or Miro session change", async () => {
+  const { iconic, listeners, view, miro, plugin } = await tagFixture();
+  iconic.getTagItems();
+  for (const key of ["changed", "deleted", "resolved", "rename"]) {
+    iconic.names = ["#" + key];
+    listeners.get(key)();
+    assert.equal(iconic.getTagItems()[0].name, "#" + key);
+  }
+  view.file = {};
+  iconic.getTagItems();
+  miro.m1Session = { ...miro.m1Session };
+  iconic.getTagItems();
+  assert.equal(iconic.calls, 7);
+  plugin.cleanup();
+  assert.equal(listeners.size, 0);
+});
+
+test("bypass non-default calls, hidden documents, detached or unrelated views", async () => {
+  const { iconic, plugin, root, miro, view, Iconic } = await tagFixture();
+  assert.equal(iconic.getTagItems(true)[0].icon, null);
+  iconic.getTagItems(undefined);
+  root.ownerDocument.hidden = true;
+  iconic.getTagItems();
+  iconic.getTagItems();
+  root.ownerDocument.hidden = false;
+  root.isConnected = false;
+  iconic.getTagItems();
+  root.isConnected = true;
+  miro.m1Session.view = {};
+  iconic.getTagItems();
+  assert.equal(iconic.calls, 6);
+  assert.equal(plugin.stats.tagReads, 0);
+  miro.m1Session.view = view;
+  plugin.app.workspace.activeLeaf = { view: { getViewType: () => "markdown" } };
+  plugin.sync();
+  assert.equal(iconic.getTagItems, Iconic.prototype.getTagItems);
+  plugin.cleanup();
+});
+
+test("toggle, unload, replacement and later third-party wrapper preserve ownership", async () => {
+  const { plugin, iconic, Iconic, frames, instances, listeners } = await tagFixture();
+  iconic.getTagItems();
+  plugin.settings.tags = false;
+  plugin.sync();
+  assert.equal(frames.size, 0);
+  assert.equal(listeners.size, 0);
+  assert.equal(iconic.getTagItems, Iconic.prototype.getTagItems);
+  plugin.settings.tags = true;
+  plugin.sync();
+  const next = instances.iconic = new Iconic();
+  plugin.sync();
+  assert.equal(iconic.getTagItems, Iconic.prototype.getTagItems);
+  const wrapped = next.getTagItems;
+  next.getTagItems = function later() { return wrapped.call(this); };
+  plugin.cleanup();
+  assert.equal(next.getTagItems.name, "later");
+  next.getTagItems();
+  next.getTagItems();
+  assert.equal(next.calls, 2);
+  assert.equal(frames.size, 0);
+});
+
+test("unknown Iconic, another wrapper or partial setup leave the other optimizations usable", async () => {
+  for (const prepare of [
+    ({ iconic }) => { iconic.manifest.version = "1.2.0"; },
+    ({ iconic }) => { iconic.getTagItems = function other(option) { return [option]; }; },
+    ({ plugin }) => { plugin.app.vault = { on() { throw Error("unsupported"); }, offref() {} }; },
+    ({ instances }) => { delete instances.iconic; },
+  ]) {
+    const { plugin, listeners } = await tagFixture(prepare);
+    assert.equal(listeners.size, 0);
+    assert.ok(!plugin.stopTags);
+    assert.ok(plugin.stopSession);
+    plugin.cleanup();
+  }
+});
+
+test("frame failure returns the original result once and releases the hooks", async () => {
+  const { iconic, Iconic, listeners, root, plugin, visibility } = await tagFixture();
+  root.ownerDocument.defaultView.requestAnimationFrame = () => { throw Error("closed"); };
+  assert.equal(iconic.getTagItems().length, 2);
+  assert.equal(iconic.calls, 1);
+  assert.equal(listeners.size, 0);
+  assert.equal(visibility.size, 0);
+  assert.doesNotMatch(plugin.status(), /标签读取/);
+  assert.equal(iconic.getTagItems, Iconic.prototype.getTagItems);
+  plugin.cleanup();
+});
+
+test("a hidden and reopened window cannot reuse names from a suspended frame", async () => {
+  const { iconic, root, frames, plugin, visibility } = await tagFixture();
+  iconic.getTagItems();
+  assert.equal(visibility.size, 1);
+  root.ownerDocument.hidden = true;
+  visibility.forEach(fn => fn());
+  assert.equal(visibility.size, 0);
+  assert.equal(frames.size, 0);
+  iconic.names = ["#new"];
+  root.ownerDocument.hidden = false;
+  assert.equal(iconic.getTagItems()[0].name, "#new");
+  frames.forEach(fn => fn());
+  assert.equal(visibility.size, 0);
+  plugin.cleanup();
+});
+
+test("mobile and later wrappers use Iconic directly even during a cached frame", async () => {
+  const mobile = await tagFixture(undefined, buildPlugin("1.15.1", false));
+  assert.equal(mobile.iconic.getTagItems, mobile.Iconic.prototype.getTagItems);
+  mobile.plugin.cleanup();
+  const { iconic, plugin } = await tagFixture();
+  iconic.getTagItems();
+  const previous = iconic.getTagItems;
+  iconic.getTagItems = function later() { return previous.call(this); };
+  iconic.getTagItems();
+  assert.equal(iconic.calls, 2);
+  assert.doesNotMatch(plugin.status(), /标签读取/);
   plugin.cleanup();
 });

@@ -193,6 +193,26 @@ function supported(iconic) {
     && iconic.fileIconManager?.refreshChildIcons?.length === 3;
 }
 
+// Iconic 1.1.11 builds each subtree once per ancestor in getFileItems().
+// Only its explorer renderer can use a lazy child list. Rule editors and
+// commands still need the complete native collection.
+function explorerItems(iconic, notes, paths, children) {
+  const items = [];
+  for (const path of paths) {
+    const file = notes.app.vault.getAbstractFileByPath(path);
+    if (!file) continue; // Row removed or renamed during a tree update.
+    const folder = file instanceof TFolder;
+    // Preserve Iconic's own type checks, defaults, colors and file names.
+    // Shadow children on a temporary object, never on the vault folder.
+    const input = folder ? Object.create(file, { children: { value: [] } }) : file;
+    const item = iconic.defineFileItem(input, path, false);
+    if (item.id !== path || (folder && !Array.isArray(item.items))) throw Error("tree item");
+    if (folder) item.items = children;
+    items.push(item);
+  }
+  return items;
+}
+
 function mountIconic(iconic, notes, cleanup) {
   const manager = iconic.fileIconManager;
   for (const key of ["getFileItem", "defineTabItem", "defineBookmarkItem"]) {
@@ -203,8 +223,17 @@ function mountIconic(iconic, notes, cleanup) {
       catch { notes.warn(key); return item; }
     }, cleanup);
   }
-  // Iconic itself builds a full recursive tree. Look up metadata only for
-  // rendered rows in this branch, including subsequent lazy expansion.
+  // The same marker comes back through refreshChildIcons on expansion,
+  // including Iconic's deferred redraw after the DOM rows have changed.
+  const children = [];
+  let lazy = manager.refreshIcons?.length === 1 && iconic.defineFileItem?.length === 3;
+  if (lazy) wrap(manager, "refreshIcons", (fn, owner, args) => {
+    if (!lazy || !notes.live || args[0] || !owner.containerEl?.findAll)
+      return fn.apply(owner, args);
+    const elements = owner.containerEl.findAll(":scope > .tree-item");
+    if (elements) owner.refreshChildIcons(children, elements, args[0]);
+  }, cleanup);
+
   wrap(manager, "refreshChildIcons", (fn, owner, args) => {
     const [files, elements, unloading] = args;
     if (unloading || !notes.live) return fn.apply(owner, args);
@@ -216,15 +245,23 @@ function mountIconic(iconic, notes, cleanup) {
         const row = el.querySelector(":scope > .tree-item-self[data-path]");
         if (row) rows.set(row.dataset.path, row);
       }
+      const items = files === children ? explorerItems(iconic, notes, rows.keys(), children) : files;
       projected = [];
-      for (const item of files) {
+      for (const item of items) {
         const row = rows.get(item.id);
         if (!row) continue;
         const current = notes.read(item);
         projected.push(current);
         overlays.push([row, current]);
       }
-    } catch { notes.warn("tree"); return fn.apply(owner, args); }
+    } catch {
+      notes.warn("tree");
+      if (files === children) {
+        lazy = false;
+        return owner.refreshIcons(unloading);
+      }
+      return fn.apply(owner, args);
+    }
     const result = fn.call(owner, projected, elements, unloading);
     try {
       for (const [row, item] of overlays) {
@@ -349,6 +386,28 @@ function mountWindow(app, iconic, win, warn) {
     if (event.defaultPrevented || event.button !== 0 || event.detail > 1 ||
         event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
     const target = event.target;
+    // Classic note-icon panel for tab headers while Iconic owns colors and
+    // sibling entry points. Leave non-note tabs and missing APIs to Iconic.
+    const tabIcon = target.closest?.(".workspace-tab-header-inner-icon.iconic-icon");
+    if (tabIcon && typeof app.workspace?.iterateAllLeaves === "function") {
+      let file = null;
+      app.workspace.iterateAllLeaves(leaf => {
+        if (!file && leaf.tabHeaderInnerIconEl === tabIcon) file = leaf.view?.file ?? null;
+      });
+      if (file && file.extension === "md" && !excluded(file.path)) {
+        const api = app.plugins.getPlugin("siyuan-tree")?.iconEditorApi;
+        if (api?.version === 1 && typeof api.open === "function") {
+          let opened = false;
+          try { opened = api.open(file); }
+          catch { warn("tab-icon"); }
+          if (opened) {
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+          }
+        }
+      }
+    }
     // A background BrowserWindow may not deliver the picker's focusin.
     if (target.closest?.(".nav-files-container .iconic-icon, .workspace-tab-header-inner-icon.iconic-icon")) {
       queueMicrotask(() => {

@@ -1,8 +1,13 @@
-const { Plugin, TFolder, Notice, setIcon } = require("obsidian");
+const { Plugin, PluginSettingTab, Setting, TFolder, Notice, setIcon } = require("obsidian");
 
 const ROW = ".nav-folder-title[data-path]";
 const BUTTON = "button.fnb-create";
 const EDITING = 'input, textarea, [contenteditable]:not([contenteditable="false"])';
+const DEFAULT_SETTINGS = { showTopLevelFolders: false };
+
+function normalizeSettings(data) {
+  return { showTopLevelFolders: data?.showTopLevelFolders === true };
+}
 
 // Folder notes' menu also omits creation for exclusions that only disable sync.
 // getValidFolderPath alone does not cover those or every detached folder.
@@ -36,9 +41,10 @@ function excluded(rules, path) {
  * to trick an active-folder command. Return null if the adapter cannot run.
  * @returns {{folder: TFolder, path: string, create: () => void} | null}
  */
-function targetFor(app, row) {
+function targetFor(app, row, settings = DEFAULT_SETTINGS) {
   const path = row.dataset.path;
-  if (!path || path === "/" || /^(?:assets|_思源原档)(?:\/|$)/.test(path) ||
+  if (!path || path === "/" || (settings.showTopLevelFolders !== true && !path.includes("/")) ||
+      /^(?:assets|_思源原档)(?:\/|$)/.test(path) ||
       row.classList.contains("has-folder-note") || row.classList.contains("is-being-renamed") ||
       row.querySelector(EDITING)) return null;
   const fn = app.plugins.getPlugin("folder-notes");
@@ -176,13 +182,37 @@ function mountExplorer(root, owner) {
   }
 }
 
+class FolderNoteButtonSettingTab extends PluginSettingTab {
+  constructor(app, plugin) {
+    super(app, plugin);
+    this.plugin = plugin;
+  }
+
+  display() {
+    const { containerEl } = this;
+    containerEl.empty();
+    new Setting(containerEl)
+      .setName("在顶层文件夹显示按钮")
+      .setDesc("默认关闭，库根目录下的一级文件夹不显示创建按钮；开启后顶层文件夹也显示。")
+      .addToggle(toggle => toggle
+        .setValue(this.plugin.settings.showTopLevelFolders)
+        .onChange(async value => {
+          this.plugin.settings = normalizeSettings({ showTopLevelFolders: value });
+          try { await this.plugin.saveData(this.plugin.settings); }
+          catch { this.plugin.warn("settings"); }
+          this.plugin.schedule();
+        }));
+  }
+}
+
 module.exports = class FolderNoteButton extends Plugin {
-  onload() {
+  async onload() {
     this.stopped = false;
     this.warned = new Set();
     this.views = new Map();
     this.pending = new Map();
     this.frame = 0;
+    this.settings = { ...DEFAULT_SETTINGS };
     this.schedule = () => {
       if (this.stopped || this.frame || !this.app.workspace.layoutReady) return;
       this.frame = requestAnimationFrame(() => {
@@ -198,6 +228,12 @@ module.exports = class FolderNoteButton extends Plugin {
       for (const timer of this.pending.values()) clearTimeout(timer);
       this.pending.clear();
     });
+    let data = null;
+    try { data = await this.loadData(); }
+    catch { this.warn("settings"); }
+    this.settings = normalizeSettings(data);
+    if (this.stopped) return;
+    this.addSettingTab(new FolderNoteButtonSettingTab(this.app, this));
     const { workspace, vault, plugins } = this.app;
     for (const name of ["layout-change", "window-open", "window-close", "css-change"])
       this.registerEvent(workspace.on(name, this.schedule));
@@ -215,7 +251,7 @@ module.exports = class FolderNoteButton extends Plugin {
   }
 
   lookup(row) {
-    try { return targetFor(this.app, row); }
+    try { return targetFor(this.app, row, this.settings); }
     catch { this.warn("folder-notes lookup"); return null; }
   }
 

@@ -1,7 +1,7 @@
 {
   "id": "siyuan-tree",
   "name": "SiYuan Doc Tree",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "minAppVersion": "1.8.7",
   "description": "Set emoji or Lucide icons for documents, folders, and folder notes with Folder notes, without taking over folder clicks or collapse.",
   "author": "HibernalGlow",

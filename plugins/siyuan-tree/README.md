@@ -35,7 +35,7 @@ pnpm market:publish -- siyuan-tree
 
 自 2.0.0 起，思源文档树只提供文档和文件夹图标的显示与编辑。Folder notes 独立管理文件夹笔记的创建、关联、打开、折叠和隐藏重复行。Quiet Tree 负责排序。
 
-**Mac 主库用思源文档树 2.0.2 显示经典标题 Emoji 面板。** Iconic 已加载时，思源文档树自动让出文件列表，不挂载图标或目录点击监听。关闭 Iconic 后，思源文档树可恢复下述目录功能。单独停用思源文档树后，标题图标回到 Iconic。
+**Mac 主库用思源文档树 2.0.3 显示经典标题 Emoji 面板和标签页笔记图标面板。** Iconic 已加载时，思源文档树自动让出文件列表，不挂载图标或目录点击监听。关闭 Iconic 后，思源文档树可恢复下述目录功能。单独停用思源文档树后，标题和标签页图标回到 Iconic。
 
 ## 配合 Folder notes
 
@@ -113,3 +113,5 @@ Android 实测使用 1.3.2。2.0.0 保留标题入口，文件夹行为见上文
 ### 与 Iconic 共存
 
 `titleEmojiApi` 版本 1 暴露 `open(event: MouseEvent): boolean`。早于工作区捕获点击的插件可传入原始事件。仅匹配当前笔记标题中与属性相符的单个 Emoji。已处理时返回真，其他情况调用方可使用自己的选择器。卸载或关闭标题功能后不提供此接口。
+
+`iconEditorApi` 版本 1 暴露 `open(file: TFile): boolean`，为仍然存在的 Markdown 笔记打开同一个经典图标面板。非 Markdown、受保护路径、Stale 文件或已打开面板不会重复创建；卸载后不提供此接口。

@@ -1,0 +1,10 @@
+/* Obsidian 1.15.1 passes --zoom-multiplier to every descendant on zoom.
+   Only stop inheritance in UI and Markdown subtrees that don't consume it.
+   Keep the canvas transform, node labels, resizers, edges and deck bar live. */
+.canvas-wrapper.miro-canvas-root.mcp-limit-zoom-inheritance
+  > :is(.miro-canvas-toolbar, .miro-canvas-dock),
+.canvas-wrapper.miro-canvas-root.mcp-limit-zoom-inheritance
+  > .canvas > .canvas-node:not(.is-editing) > .canvas-node-container
+  > .canvas-node-content.markdown-embed {
+  --zoom-multiplier: 1;
+}

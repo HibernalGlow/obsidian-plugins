@@ -1,9 +1,9 @@
 {
   "id": "quick-peek-pin",
   "name": "Quick Peek · 侧栏固定按钮",
-  "version": "1.1.0",
+  "version": "1.2.1",
   "minAppVersion": "1.15.1",
-  "description": "左右侧栏可独立固定并为正文留出空间，取消固定后恢复 Quick Peek 悬浮预览。",
+  "description": "通过命令面板与左侧功能区独立图标固定/取消固定左右侧栏，固定后为正文留出空间，取消固定恢复 Quick Peek 悬浮预览。",
   "author": "Local",
   "isDesktopOnly": true
 }
