@@ -15,9 +15,33 @@ jobs:
           node-version: "22"
       - name: Validate plugin manifests, versions, and JS syntax
         run: node scripts/validate-plugins.mjs
+      - name: Test Canvas block auto-sizing
+        run: node --test plugins/canvas-block-fit/main.test.cjs
+      - name: Test Canvas Editing Toolbar Bridge
+        run: node --test plugins/canvas-editing-toolbar-bridge/main.test.cjs
+      - name: Test Canvas Pan Mode
+        run: node --test plugins/canvas-pan-mode/main.test.cjs
+      - name: Test move confirmation
+        run: node --test plugins/confirm-move/main.test.cjs
+      - name: Test Dragger gutter buttons and Block to Base integration
+        run: node --test plugins/dragger-blank-line/main.test.cjs plugins/block-to-base/main.test.cjs
+      - name: Test desktop S3 status button
+        run: node --test plugins/desktop-s3-button/main.test.cjs
+      - name: Test Folder notes button
+        run: node --test plugins/folder-note-button/main.test.cjs
       - name: Test Miro Canvas performance plugin
         run: node --test plugins/miro-canvas-performance/main.test.cjs
+      - name: Test Quick Peek pin hover and docking
+        run: node --test plugins/quick-peek-pin/main.test.cjs
+      - name: Test selection toolbar fusion
+        run: node --test plugins/selection-toolbar-fusion/main.test.cjs
       - name: Test sidebar name previews
         run: node --test plugins/sidebar-name-peek/main.test.cjs
+      - name: Test Iconic note icons
+        run: node --test plugins/iconic-frontmatter/main.test.cjs
+      - name: Test SiYuan reference display and local matching
+        run: node --test plugins/siyuan-references/main.test.cjs
+      - name: Test Quick Switcher asset filtering
+        run: node --test plugins/assets-switcher-filter/main.test.cjs
       - name: Test workspace and tree performance
         run: node --test plugins/workspace-performance/main.test.cjs plugins/siyuan-tree/main.test.cjs

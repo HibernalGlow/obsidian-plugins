@@ -9,12 +9,21 @@ obsidian-plugins/
 ├── plugins/                  # 独立 Obsidian 插件（每个目录即一个独立插件）
 │   ├── assets-switcher-filter/ # 快速切换隐藏根目录 assets 下的候选
 │   ├── block-to-base/        # 右键段落/文档一键挂载到任意 Obsidian Bases 数据库
-│   ├── miro-canvas-performance/ # Miro Canvas 连线批量测量、后台降频和样式优化
+│   ├── canvas-block-fit/     # 精读分板随字号、内容和列宽自动调整卡高与行位置
+│   ├── canvas-pan-mode/      # Canvas 画布左键平移 / 框选模式切换与状态记忆
+│   ├── iconic-frontmatter/   # 桌面端 Iconic 读写笔记图标、文件夹笔记映射和中文搜索
+│   ├── confirm-move/         # 文件、文件夹跨目录移动前确认
+│   ├── dragger-blank-line/   # Dragger 块图标上下短横线悬停变加号，点击插入空行
+│   ├── desktop-s3-button/    # 桌面状态栏原位触发 S3 手动同步
+│   ├── folder-note-button/   # 文件夹行内一键创建 Folder notes 笔记
+│   ├── miro-canvas-performance/ # Miro Canvas 连线批量测量、后台降频、样式与缩放优化、Iconic 标签复用
 │   ├── neo-fusion/           # 核心斜杠菜单多列布局标记与方向键导航
 │   ├── pretty-bases-groups/  # Pretty Properties 配色接入 Bases 分组标题
 │   ├── quick-peek-pin/        # Quick Peek Sidebar 左右侧栏固定按钮
+│   ├── selection-toolbar-fusion/ # 合并 Markdown 编辑器的格式与制卡选区工具栏
 │   ├── sidebar-name-peek/   # 文件树和 Folder Git 截断名称悬停浮出
 │   ├── siyuan-embeds/       # 思源动态查询与原地编辑
+│   ├── siyuan-references/   # 思源引用显示与 FakeLink 同目录、正则过滤
 │   ├── siyuan-tree/          # 思源文档树图标（配合 Folder notes 的 Emoji/图标编辑）
 │   ├── thesis-home/          # 论文首页 Bento Grid 卡片（个人 Vault 专属）
 │   └── workspace-performance/ # 启动分时加载、反链扫描合并和隐藏统计页暂停
